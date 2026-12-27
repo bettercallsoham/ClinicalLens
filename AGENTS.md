@@ -100,6 +100,7 @@ After completing a task, communicate:
 - Known issues
 - Documentation updated
 - Recommended next step
+- Suggested commit message at the end of each phase
 
 ## 10. Non-Negotiable Principles
 - Human owns product decisions.

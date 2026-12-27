@@ -2,8 +2,9 @@ import argparse
 import logging
 import os
 from collections.abc import Sequence
+from uuid import UUID
 
-from clinicaflow.config import ConfigurationError, Settings
+from clinicaflow.config import LOG_LEVELS, ConfigurationError, Settings
 
 
 class ArgumentParser(argparse.ArgumentParser):
@@ -15,7 +16,7 @@ class ArgumentParser(argparse.ArgumentParser):
 def main(argv: Sequence[str] | None = None) -> int:
     parser = ArgumentParser(
         prog="clinicaflow",
-        description="Check an input folder or ingest it into local PostgreSQL.",
+        description="Check, ingest, or normalize ClinicaFlow data.",
         allow_abbrev=False,
     )
     parser.add_argument(
@@ -28,10 +29,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=os.environ.get("CLINICAFLOW_LOG_LEVEL", "INFO"),
         help="DEBUG, INFO, WARNING, or ERROR (or set CLINICAFLOW_LOG_LEVEL)",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--ingest",
         action="store_true",
         help="load the CSVs into local PostgreSQL using CLINICAFLOW_DSN",
+    )
+    mode.add_argument(
+        "--normalize",
+        metavar="RUN_ID",
+        help="normalize a completed local PostgreSQL ingestion run",
     )
     args = parser.parse_args(argv)
 
@@ -39,6 +46,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     handler = logging.StreamHandler()
     handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
     logger.addHandler(handler)
+
+    if args.normalize is not None:
+        level = args.log_level.upper()
+        if level not in LOG_LEVELS:
+            logger.error("Log level must be DEBUG, INFO, WARNING, or ERROR.")
+            return 2
+        logger.setLevel(level)
+        return _normalize(args.normalize, logger)
 
     try:
         settings = Settings.from_values(args.data_dir, args.log_level)
@@ -93,4 +108,37 @@ def _ingest(settings: Settings, logger: logging.Logger) -> int:
             file.rejected,
         )
     logger.info("Ingestion complete. Run ID: %s", run_id)
+    return 0
+
+
+def _normalize(raw_run_id: str, logger: logging.Logger) -> int:
+    try:
+        run_id = UUID(raw_run_id)
+    except ValueError:
+        logger.error("--normalize requires a valid ingestion run ID.")
+        return 2
+    dsn = os.environ.get("CLINICAFLOW_DSN", "")
+    if not dsn.strip():
+        logger.error("Set CLINICAFLOW_DSN to connect to local PostgreSQL.")
+        return 2
+    try:
+        from clinicaflow.normalization import normalize
+        from clinicaflow.storage import StorageError
+    except ImportError:
+        logger.error("Install ingestion dependencies with uv sync --group ingestion.")
+        return 2
+
+    try:
+        normalization_id, counts, effects = normalize(dsn, run_id)
+    except (ConfigurationError, StorageError) as error:
+        logger.error("%s", error)
+        return 2
+    except Exception:
+        logger.error("Normalization stopped unexpectedly. No partial result was published.")
+        return 2
+    for filename, seen, kept, excluded in counts:
+        logger.info("%s: %d seen, %d kept, %d excluded", filename, seen, kept, excluded)
+    for filename, rule, affected in effects:
+        logger.info("%s: %s affected %d rows", filename, rule, affected)
+    logger.info("Normalization complete. Run ID: %s", normalization_id)
     return 0

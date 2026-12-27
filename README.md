@@ -26,6 +26,16 @@ The command prints counts per file and a run ID. Use `clinicaflow.ingestion_runs
 
 Phase 2 stores a projection for downstream processing. Source patient identifiers, names, addresses, and other direct patient attributes stay out of PostgreSQL. The database retains clinical text and dates for later phases, so keep it local and restrict access to the ingestion operator. Stable research pseudonyms and normalization are scheduled for later phases.
 
+## Normalize an ingestion run
+
+Use the run ID printed by the ingestion command.
+
+```sh
+uv run --group ingestion --env-file .env clinicaflow --normalize RUN_ID
+```
+
+The command prints per-file and per-rule counts. The `clinicaflow.normalization_files`, `clinicaflow.normalization_rule_counts`, and `clinicaflow.normalization_audit` tables provide reconciliation, aggregate impacts, and local row lineage. The same source run and rule version reuse the committed result. See [ADR 002](docs/adr/002-versioned-normalization.md) for the rules and their limits.
+
 ## Checks
 
 ```sh

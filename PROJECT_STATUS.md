@@ -58,10 +58,18 @@ Phase 1 uses Python 3.13 and a uv-managed package. The ingestion dependency grou
 - A separate Psycopg test verified COPY preserved multiline text and that an invalid foreign key rolled back earlier writes in the same transaction.
 - Built and inspected the wheel and source distribution. Both include the SQL schema and exclude the dataset.
 
+## Phase 3 normalization and quality
+
+- Added normalization of a completed ingestion run into typed PostgreSQL tables, with immutable ingestion data and one output per source run and rule version.
+- Added calendar-day parsing, generic drug ingredients, decimal and integer validation, code-specific lab units, missing-value handling, exact duplicate removal, and patient relationship checks.
+- Added file reconciliation and sanitized rule counts. ADR 002 documents the reason and downstream effect for each rule.
+- Verified with 24 passing tests, including the Phase 3 PostgreSQL integration test on synthetic data. An initial test caught an unknown drug pack being treated as a generic name, which was fixed and retested. Three Phase 2 tests remain skipped because Polars is unavailable.
+- Verified the wheel contains both SQL schemas and excludes datasets. Normalization of the full supplied fixture remains pending a verified Phase 2 load.
+
 ## Pending work
 
 - Complete the Phase 2 integration verification with Polars and a disposable local PostgreSQL database. Measure full-load runtime and memory before tuning batch defaults.
-- Phase 3 normalization and data quality is pending Phase 2 review.
+- Phase 4 anonymization is pending Phase 3 review.
 - The required cohort calculation belongs to Phase 5. Frontend, containers, and deployment are scheduled for later phases.
 
 The plan uses **ClinicaFlow**, the project name specified in the body of `PRD.md`. Its heading uses **ClinicalLens**.
