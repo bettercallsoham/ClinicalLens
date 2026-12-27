@@ -58,10 +58,44 @@ uv run --group ingestion --env-file .env clinicaflow --cohort SNAPSHOT_ID
 
 The command prints distinct-patient counts for each cohort stage. Counts below 10 are suppressed. See [ADR 004](docs/adr/004-metformin-hba1c-cohort.md) for the exact rules and handling of leap-day birthdays.
 
+## Phase 6 aggregate Query API
+
+Set `CLINICAFLOW_SNAPSHOT_ID` to a protected snapshot and `CLINICAFLOW_API_DSN` to a separate local PostgreSQL read-only role. Install the API dependencies and start the loopback server with request access logging disabled.
+
+```sh
+uv sync --group api
+uv run --group api --env-file .env python -m clinicaflow.api
+```
+
+Grant the pre-existing API role schema usage and only the columns required for counts.
+
+```sql
+GRANT USAGE ON SCHEMA clinicaflow_research TO clinicaflow_api;
+GRANT SELECT (snapshot_id) ON clinicaflow_research.snapshots TO clinicaflow_api;
+GRANT SELECT (snapshot_id, patient_id, diagnosis_code)
+    ON clinicaflow_research.conditions TO clinicaflow_api;
+GRANT SELECT (snapshot_id, patient_id, drug_code, has_metformin)
+    ON clinicaflow_research.medications TO clinicaflow_api;
+GRANT SELECT (snapshot_id, patient_id, lab_code, unit, numeric_value)
+    ON clinicaflow_research.observations TO clinicaflow_api;
+```
+
+| Request | Counts distinct patients with |
+| --- | --- |
+| `GET /counts/diagnosis?code=44054006` | The specified SNOMED diagnosis code |
+| `GET /counts/drug?drug=860975` | The specified RxNorm code. Use `drug=metformin` for the ingredient across formulations. |
+| `GET /counts/lab?code=4548-4&unit=%25&op=gt&value=5.7` | At least one matching numeric lab in the specified unit. Operators are `gt`, `gte`, `lt`, `lte`, and `eq`. |
+
+A released response contains only `count`. Every count from zero through nine uses the same HTTP 403 response. Invalid parameters receive HTTP 422 without echoing request values. Requests query one configured snapshot in read-only transactions and responses instruct clients and intermediaries to avoid caching.
+
+### Differencing limits
+
+The minimum count limits direct disclosure. Two permitted lab thresholds can still yield counts of 16 and 15 and reveal that one patient falls between those thresholds. Repeating related queries across thresholds or snapshots can compound that inference. A broader deployment could use fixed query templates and thresholds, authenticated query budgets, and a reviewed policy for overlapping releases. The current implementation is a local synthetic-data API with a fixed snapshot.
+
 ## Checks
 
 ```sh
-uv run --group ingestion pytest
+uv run --group ingestion --group api pytest
 uv run ruff check .
 uv run ruff format --check .
 ```

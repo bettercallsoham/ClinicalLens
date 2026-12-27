@@ -15,6 +15,7 @@
 - Never overwrite previous architectural decisions without documenting the change.
 - Maintain a clear record of assumptions and unresolved questions.
 - Keep documentation consistent with the actual implementation.
+- Add new phase documentation to the existing root Markdown files.
 - Never document something as completed unless it has actually been completed.
 - Maintain a `decision-log.md` to track important decisions.
 

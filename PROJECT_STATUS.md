@@ -80,10 +80,17 @@ Phase 1 uses Python 3.13 and a uv-managed package. The ingestion dependency grou
 - An independent CSV calculation agreed at every stage with PostgreSQL on a separately prepared protected test snapshot. This verifies the cohort logic on the supplied fixture. The normal Polars ingestion-to-publication path still awaits full-fixture verification.
 - PostgreSQL suite result: 49 passed, 3 skipped. The three skipped tests are from Phase 2 and require Polars. ADR 004 records the exact predicates and leap-day handling.
 
+## Phase 6 privacy-preserving Query API
+
+- Added local FastAPI endpoints for diagnosis, drug, and numeric lab counts. They query one configured protected snapshot in read-only transactions without requesting patient rows.
+- PostgreSQL collapses duplicate matches and withholds values below 10. The API returns an identical HTTP 403 for counts of 0 through 9, sanitizes validation errors, disables request access logging on its local runner, and sends no-store response headers.
+- Verified 59 passing tests, including real HTTP requests, distinct-patient counts, a least-privilege PostgreSQL role, snapshot isolation, and the 9-to-10 release boundary. Three Phase 2 tests still skip because Polars is unavailable.
+- Setup, example requests, and differencing limits are documented in the root README. Phase notes continue in the existing root Markdown files.
+
 ## Pending work
 
 - Complete the Phase 2 integration verification with Polars and a disposable local PostgreSQL database. Measure full-load runtime and memory before tuning batch defaults.
-- Phase 6 aggregate API is pending Phase 5 review.
+- Phase 7 adversarial testing is pending Phase 6 review.
 - Frontend, containers, and deployment are scheduled for later phases.
 
 The plan uses **ClinicaFlow**, the project name specified in the body of `PRD.md`. Its heading uses **ClinicalLens**.

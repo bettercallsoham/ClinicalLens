@@ -1,0 +1,121 @@
+"""Local aggregate-query HTTP API for a protected ClinicaFlow snapshot."""
+
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from clinicaflow.cohort import MIN_REPORT_COUNT
+from clinicaflow.privacy import RESEARCH_UNITS
+from clinicaflow.query_api_store import QueryStore
+from clinicaflow.storage import StorageError
+
+
+class QueryParameters(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class DiagnosisQuery(QueryParameters):
+    code: Annotated[str, Field(pattern=r"^[1-9][0-9]{5,17}$", max_length=18)]
+
+
+class DrugQuery(QueryParameters):
+    drug: Annotated[str, Field(pattern=r"^(metformin|[1-9][0-9]{0,7})$", max_length=9)]
+
+
+class LabQuery(QueryParameters):
+    code: Annotated[str, Field(pattern=r"^[0-9]{1,7}-[0-9]$", max_length=9)]
+    unit: Annotated[str, Field(min_length=1, max_length=24)]
+    op: Literal["gt", "gte", "lt", "lte", "eq"]
+    value: Annotated[
+        str, Field(pattern=r"^[+-]?[0-9]{1,9}(\.[0-9]{1,9})?$", max_length=20)
+    ]
+
+    @field_validator("unit")
+    @classmethod
+    def approved_unit(cls, value: str) -> str:
+        if value not in RESEARCH_UNITS:
+            raise ValueError("Unsupported unit.")
+        return value
+
+
+class CountResponse(BaseModel):
+    count: Annotated[int, Field(ge=MIN_REPORT_COUNT)]
+
+
+ERROR_RESPONSES = {
+    403: {"description": "Count suppressed"},
+    422: {"description": "Invalid query parameters"},
+    503: {"description": "Configured snapshot unavailable"},
+}
+
+
+def create_app(store: QueryStore | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.query_store = store if store is not None else QueryStore.from_environment()
+        yield
+
+    app = FastAPI(title="ClinicaFlow Aggregate API", lifespan=lifespan)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+    @app.middleware("http")
+    async def private_responses(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        params = request.query_params
+        if len(params.multi_items()) != len(params):
+            response = JSONResponse({"detail": "Invalid query parameters."}, status_code=422)
+        else:
+            response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_query(_request: Request, _error: RequestValidationError) -> JSONResponse:
+        return JSONResponse({"detail": "Invalid query parameters."}, status_code=422)
+
+    @app.exception_handler(StorageError)
+    async def unavailable(_request: Request, _error: StorageError) -> JSONResponse:
+        return JSONResponse({"detail": "The configured snapshot is unavailable."}, status_code=503)
+
+    @app.get("/counts/diagnosis", responses=ERROR_RESPONSES)
+    def diagnosis(request: Request, query: Annotated[DiagnosisQuery, Query()]) -> CountResponse:
+        return _respond(request.app.state.query_store.diagnosis(query.code))
+
+    @app.get("/counts/drug", responses=ERROR_RESPONSES)
+    def drug(request: Request, query: Annotated[DrugQuery, Query()]) -> CountResponse:
+        return _respond(request.app.state.query_store.drug(query.drug))
+
+    @app.get("/counts/lab", responses=ERROR_RESPONSES)
+    def lab(request: Request, query: Annotated[LabQuery, Query()]) -> CountResponse:
+        count = request.app.state.query_store.lab(
+            query.code, query.unit, query.op, Decimal(query.value)
+        )
+        return _respond(count)
+
+    return app
+
+
+def _respond(count: int | None) -> CountResponse:
+    if count is None or count < MIN_REPORT_COUNT:
+        raise HTTPException(status_code=403, detail="Count suppressed.")
+    return CountResponse(count=count)
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        app, host="127.0.0.1", port=8000, access_log=False, server_header=False,
+        proxy_headers=False,
+    )
