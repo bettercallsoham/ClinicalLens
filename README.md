@@ -109,6 +109,30 @@ uv run --group ingestion --group api pytest -m adversarial -vv
 
 The API runner emits the refusal event on stderr. Its audit contains the query category and a fixed reason. The tests also check that identifiers, filters, and the withheld count stay out of the response and the event.
 
+## Phase 8 bonus verification
+
+### Calendar date shifting
+
+Use the date-shift utility to create a separate local copy of the four CSVs. Set the same database and identity settings used for publication when running with `--verify`.
+
+```sh
+uv run --group ingestion --env-file .env python -m clinicaflow.date_shift --data-dir references/coherent-clinical-data-csv --output-dir shifted-data --seed demo --verify
+```
+
+Each patient receives a reproducible signed offset of 400 Gregorian years, or 146,097 days. The leap-year pattern repeats over this cycle, so month and day, intervals, and the 18th-birthday comparison under either leap-day convention are preserved. Arbitrary short day offsets can change the birthday decision. The direction can look unrealistic in the calendar, so this copy is for invariance testing. Missing or malformed dates and rows without a known patient keep their source contents. The shifted CSVs still contain original identifiers and belong in private local storage.
+
+`--verify` runs ingestion, normalization, publication, and the cohort on both folders and checks every aggregate under both leap-day conventions. A mismatch exits with failure. Omitting `--verify` generates the shifted files without a database.
+
+### Aggregate quality comparison
+
+Use two normalization run IDs to compare per-file reconciliation and affected-row counts. This helps identify when a change in inputs or rules shifts the research result.
+
+```sh
+uv run --group postgres --env-file .env python -m clinicaflow.quality_diff BASELINE_NORMALIZATION_ID CANDIDATE_NORMALIZATION_ID --changes-only
+```
+
+The local report includes both rule versions, counts and signed changes by stage, file, and rule. A rule absent from one run contributes zero affected rows for that run. Counts come from the existing audit records and the report contains aggregate metrics only.
+
 ## Checks
 
 ```sh

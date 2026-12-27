@@ -95,10 +95,18 @@ Phase 1 uses Python 3.13 and a uv-managed package. The ingestion dependency grou
 - Full suite: 63 passed and 3 skipped. The skipped Phase 2 checks include the CSV-level unknown-patient test. The resumed Polars download timed out again.
 - The root README contains the reproducible adversarial test command and expected outcomes.
 
+## Phase 8 bonus engineering
+
+- Added deterministic per-patient Gregorian shifts across all four CSVs. The utility preserves written time suffixes and calendar intervals, writes a separate owner-restricted copy, and can verify all cohort counts through the full local pipeline.
+- Added the local quality comparison report for file reconciliation and affected-row counts by stage, file, and audit rule.
+- Verified 2,265,829 shifted date values. Both full PostgreSQL pipeline runs ingested 1,891,032 records with zero ingestion rejections. Both reached 66 qualifying patients under both leap-day conventions and agreed at every intermediate cohort stage. All 35 quality metrics matched.
+- Independent CSV and PostgreSQL cohort cross-checks corroborated the result. Polars 1.30.0 ran successfully, and the full suite passed all 70 tests with no skips. The two output-safety tests also passed after restricting shifted folder permissions.
+- Usage and the Gregorian-cycle rationale are in the root README.
+
 ## Pending work
 
-- Complete the Phase 2 integration verification with Polars and a disposable local PostgreSQL database. Measure full-load runtime and memory before tuning batch defaults.
-- Phase 8 bonus engineering is pending Phase 7 review.
+- Profile peak memory before changing batch defaults. Full-fixture ingestion and both replay pipelines were verified in Phase 8.
+- Phase 9 frontend and demo experience is pending Phase 8 review.
 - Frontend, containers, and deployment are scheduled for later phases.
 
 The plan uses **ClinicaFlow**, the project name specified in the body of `PRD.md`. Its heading uses **ClinicalLens**.

@@ -84,8 +84,8 @@ class Batch:
     rejected: list[tuple[int, str]]
 
 
-def read_batches(directory: Path, source: Source) -> Iterator[Batch]:
-    """Stream intact CSV records and retain the ordinal of each disposition."""
+def read_source_rows(directory: Path, source: Source) -> Iterator[list[str]]:
+    """Yield a validated header and intact rows, including auditable row issues."""
     record = 1
     try:
         with (directory / source.filename).open(
@@ -100,39 +100,53 @@ def read_batches(directory: Path, source: Source) -> Iterator[Batch]:
                 or not set(source.columns).issubset(header)
             ):
                 raise InputFileError(source.filename, 1, "invalid_header")
-
-            columns = (source.patient_key, *source.fields)
-            projection = [header.index(col) for col in columns]
-            batch = Batch([], [])
-            characters = 0
-
+            yield header
             while True:
                 record += 1
                 row = next(reader, None)
                 if row is None:
                     break
-                if len(row) != len(header):
-                    batch.rejected.append((record, "invalid_field_count"))
-                elif any(INVALID_UTF8.search(value) for value in row):
-                    batch.rejected.append((record, "invalid_utf8"))
-                elif any("\x00" in value for value in row):
-                    batch.rejected.append((record, "nul_character"))
-                else:
-                    selected = tuple(row[i] for i in projection)
-                    batch.rows.append((record, *selected))
-                    characters += sum(map(len, selected))
-                if (
-                    len(batch.rows) + len(batch.rejected) >= BATCH_ROWS
-                    or characters >= BATCH_CHARACTERS
-                ):
-                    yield batch
-                    batch = Batch([], [])
-                    characters = 0
-            if batch.rows or batch.rejected:
-                yield batch
+                yield row
     except UnicodeError:
         raise InputFileError(source.filename, record, "invalid_utf8") from None
     except csv.Error:
         raise InputFileError(source.filename, record, "invalid_csv_framing") from None
     except OSError:
         raise InputFileError(source.filename, record, "input_read_failed") from None
+
+
+def row_issue(row: list[str], width: int) -> str | None:
+    if len(row) != width:
+        return "invalid_field_count"
+    if any(INVALID_UTF8.search(value) for value in row):
+        return "invalid_utf8"
+    if any("\x00" in value for value in row):
+        return "nul_character"
+    return None
+
+
+def read_batches(directory: Path, source: Source) -> Iterator[Batch]:
+    """Stream projected source records with their original record ordinals."""
+    records = read_source_rows(directory, source)
+    header = next(records)
+    columns = (source.patient_key, *source.fields)
+    projection = [header.index(col) for col in columns]
+    batch = Batch([], [])
+    characters = 0
+    for record, row in enumerate(records, start=2):
+        issue = row_issue(row, len(header))
+        if issue:
+            batch.rejected.append((record, issue))
+        else:
+            selected = tuple(row[i] for i in projection)
+            batch.rows.append((record, *selected))
+            characters += sum(map(len, selected))
+        if (
+            len(batch.rows) + len(batch.rejected) >= BATCH_ROWS
+            or characters >= BATCH_CHARACTERS
+        ):
+            yield batch
+            batch = Batch([], [])
+            characters = 0
+    if batch.rows or batch.rejected:
+        yield batch

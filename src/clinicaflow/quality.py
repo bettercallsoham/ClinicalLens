@@ -88,6 +88,18 @@ def generic_drug(description: str | None) -> tuple[str, ...] | None:
     return tuple(sorted({INGREDIENT_ALIASES.get(item, item) for item in ingredients}))
 
 
+def parse_written_day(value: str) -> date | None:
+    """Parse an ISO value as its written calendar day, without zone conversion."""
+    try:
+        if DATE_SHAPE.fullmatch(value):
+            return date.fromisoformat(value)
+        if TIME_SHAPE.fullmatch(value):
+            return datetime.fromisoformat(value).date()
+    except ValueError:
+        pass
+    return None
+
+
 @dataclass(slots=True)
 class Rules:
     changes: list[tuple[str, str]] = field(default_factory=list)
@@ -107,17 +119,12 @@ class Rules:
         value = self.text(field, raw)
         if value is None:
             return None
-        try:
-            if DATE_SHAPE.fullmatch(value):
-                return date.fromisoformat(value)
-            if TIME_SHAPE.fullmatch(value):
-                day = datetime.fromisoformat(value).date()
-                self.changes.append((field, "written_calendar_day"))
-                return day
-        except ValueError:
-            pass
-        self.changes.append((field, "invalid_date"))
-        return None
+        day = parse_written_day(value)
+        if day is None:
+            self.changes.append((field, "invalid_date"))
+        elif len(value) > 10:
+            self.changes.append((field, "written_calendar_day"))
+        return day
 
     def end_day(self, field: str, raw: str, start: date | None) -> date | None:
         end = self.day(field, raw)
