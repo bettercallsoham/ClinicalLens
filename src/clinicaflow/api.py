@@ -1,5 +1,7 @@
 """Local aggregate-query HTTP API for a protected ClinicaFlow snapshot."""
 
+import logging
+
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from decimal import Decimal
@@ -15,6 +17,9 @@ from clinicaflow.cohort import MIN_REPORT_COUNT
 from clinicaflow.privacy import RESEARCH_UNITS
 from clinicaflow.query_api_store import QueryStore
 from clinicaflow.storage import StorageError
+
+
+AUDIT_LOG = logging.getLogger("clinicaflow.audit")
 
 
 class QueryParameters(BaseModel):
@@ -87,24 +92,27 @@ def create_app(store: QueryStore | None = None) -> FastAPI:
 
     @app.get("/counts/diagnosis", responses=ERROR_RESPONSES)
     def diagnosis(request: Request, query: Annotated[DiagnosisQuery, Query()]) -> CountResponse:
-        return _respond(request.app.state.query_store.diagnosis(query.code))
+        count = request.app.state.query_store.diagnosis(query.code)
+        return _respond(count, "diagnosis")
 
     @app.get("/counts/drug", responses=ERROR_RESPONSES)
     def drug(request: Request, query: Annotated[DrugQuery, Query()]) -> CountResponse:
-        return _respond(request.app.state.query_store.drug(query.drug))
+        count = request.app.state.query_store.drug(query.drug)
+        return _respond(count, "drug")
 
     @app.get("/counts/lab", responses=ERROR_RESPONSES)
     def lab(request: Request, query: Annotated[LabQuery, Query()]) -> CountResponse:
         count = request.app.state.query_store.lab(
             query.code, query.unit, query.op, Decimal(query.value)
         )
-        return _respond(count)
+        return _respond(count, "lab")
 
     return app
 
 
-def _respond(count: int | None) -> CountResponse:
+def _respond(count: int | None, kind: Literal["diagnosis", "drug", "lab"]) -> CountResponse:
     if count is None or count < MIN_REPORT_COUNT:
+        AUDIT_LOG.info("aggregate_refused kind=%s reason=minimum_count", kind)
         raise HTTPException(status_code=403, detail="Count suppressed.")
     return CountResponse(count=count)
 
@@ -114,6 +122,10 @@ app = create_app()
 
 if __name__ == "__main__":
     import uvicorn
+
+    AUDIT_LOG.setLevel(logging.INFO)
+    AUDIT_LOG.addHandler(logging.StreamHandler())
+    AUDIT_LOG.propagate = False
 
     uvicorn.run(
         app, host="127.0.0.1", port=8000, access_log=False, server_header=False,

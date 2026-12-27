@@ -37,6 +37,7 @@ api = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-config --strict-markers"
+markers = ["adversarial: malicious or malformed fixture demonstrations"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

@@ -87,10 +87,18 @@ Phase 1 uses Python 3.13 and a uv-managed package. The ingestion dependency grou
 - Verified 59 passing tests, including real HTTP requests, distinct-patient counts, a least-privilege PostgreSQL role, snapshot isolation, and the 9-to-10 release boundary. Three Phase 2 tests still skip because Polars is unavailable.
 - Setup, example requests, and differencing limits are documented in the root README. Phase notes continue in the existing root Markdown files.
 
+## Phase 7 adversarial testing
+
+- Verified the wrong HbA1c unit and impossible-date cases through PostgreSQL normalization, protected publication, and the cohort query. The audit identifies the affected file, record, field, and rule.
+- Verified that the ingestion-table foreign key rejects an unknown patient and that the normalization orphan guard records a sanitized rejection.
+- A live one-patient lab query returned HTTP 403 and produced a refusal event with the query category and fixed reason. The response and event withheld the count and request values.
+- Full suite: 63 passed and 3 skipped. The skipped Phase 2 checks include the CSV-level unknown-patient test. The resumed Polars download timed out again.
+- The root README contains the reproducible adversarial test command and expected outcomes.
+
 ## Pending work
 
 - Complete the Phase 2 integration verification with Polars and a disposable local PostgreSQL database. Measure full-load runtime and memory before tuning batch defaults.
-- Phase 7 adversarial testing is pending Phase 6 review.
+- Phase 8 bonus engineering is pending Phase 7 review.
 - Frontend, containers, and deployment are scheduled for later phases.
 
 The plan uses **ClinicaFlow**, the project name specified in the body of `PRD.md`. Its heading uses **ClinicalLens**.

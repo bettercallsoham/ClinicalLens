@@ -194,3 +194,14 @@ def test_missing_snapshot_error_is_sanitized(query_store):
 
     with pytest.raises(StorageError, match="configured snapshot is unavailable"):
         QueryStore(query_store.dsn, uuid4()).diagnosis("44054006")
+
+
+
+@pytest.mark.adversarial
+def test_single_patient_lab_query_is_refused_and_audited(http_api, caplog):
+    with caplog.at_level("INFO", logger="clinicaflow.audit"):
+        result = get(http_api, "/counts/lab", code="4548-4", unit="%", op="eq", value="5.7")
+    assert result == (403, "no-store", {"detail": "Count suppressed."})
+    assert [
+        record.getMessage() for record in caplog.records if record.name == "clinicaflow.audit"
+    ] == ["aggregate_refused kind=lab reason=minimum_count"]

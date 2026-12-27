@@ -92,6 +92,23 @@ A released response contains only `count`. Every count from zero through nine us
 
 The minimum count limits direct disclosure. Two permitted lab thresholds can still yield counts of 16 and 15 and reveal that one patient falls between those thresholds. Repeating related queries across thresholds or snapshots can compound that inference. A broader deployment could use fixed query templates and thresholds, authenticated query budgets, and a reviewed policy for overlapping releases. The current implementation is a local synthetic-data API with a fixed snapshot.
 
+## Phase 7 adversarial checks
+
+Set `CLINICAFLOW_TEST_DSN` to a disposable local PostgreSQL database. The live HTTP tests use a temporary least-privilege role, which requires `CREATEROLE` in the test database.
+
+```sh
+uv run --group ingestion --group api pytest -m adversarial -vv
+```
+
+| Deliberate input | Validation and response | Sanitized audit |
+| --- | --- | --- |
+| HbA1c `6.8` with `mmol/mol` | LOINC `4548-4` requires `%`. The normalized numeric reading is cleared and cannot satisfy the cohort. | `observations.csv`, record 2, `unit`, `unresolved_unit` |
+| HbA1c dated `2021-02-30` | Calendar parsing clears the observation date. The reading cannot qualify as a later test. | `observations.csv`, record 2, `observation_date`, `invalid_date` |
+| Condition referring to a missing patient | Ingestion rejects orphans. The normalization safeguard independently excludes a staged orphan in its regression fixture. | `conditions.csv`, record 3, `unknown_patient` |
+| A lab-equality query matching one synthetic patient | The live API returns HTTP 403 with the same refusal as every below-threshold count. | `aggregate_refused kind=lab reason=minimum_count` |
+
+The API runner emits the refusal event on stderr. Its audit contains the query category and a fixed reason. The tests also check that identifiers, filters, and the withheld count stay out of the response and the event.
+
 ## Checks
 
 ```sh

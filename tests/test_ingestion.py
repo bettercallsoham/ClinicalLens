@@ -145,6 +145,7 @@ def test_ingestion_refuses_nonlocal_connections(dsn):
         storage.connect_local(dsn)
 
 
+@pytest.mark.adversarial
 def test_postgres_ingestion_and_failed_run_rollback(loader, sources):
     dsn = os.getenv("CLINICAFLOW_TEST_DSN")
     if not dsn:
