@@ -66,10 +66,17 @@ Phase 1 uses Python 3.13 and a uv-managed package. The ingestion dependency grou
 - Verified with 24 passing tests, including the Phase 3 PostgreSQL integration test on synthetic data. An initial test caught an unknown drug pack being treated as a generic name, which was fixed and retested. Three Phase 2 tests remain skipped because Polars is unavailable.
 - Verified the wheel contains both SQL schemas and excludes datasets. Normalization of the full supplied fixture remains pending a verified Phase 2 load.
 
+## Phase 4 privacy and protected snapshots
+
+- Added HMAC-SHA-256 patient pseudonyms scoped to a dataset. Ingestion captures a separate mapping from run-local keys to pseudonyms when both identity settings are supplied. Publication never re-reads source IDs.
+- Added idempotent publication from a completed normalization run. The restricted snapshot retains cohort dates, coded clinical data, numeric lab values in approved units, and a metformin ingredient flag. It excludes source row numbers, encounter and payer handles, financial fields, and free text.
+- Verified with 29 passing tests, including PostgreSQL checks for stability after source row reordering, restricted schema grants, projection, and refusal of missing or incomplete mappings. Three Phase 2 tests still skip because Polars is unavailable.
+- Older runs require re-ingestion with the identity key and scope. The protected snapshot remains local and pseudonymized. The full supplied fixture remains unverified.
+
 ## Pending work
 
 - Complete the Phase 2 integration verification with Polars and a disposable local PostgreSQL database. Measure full-load runtime and memory before tuning batch defaults.
-- Phase 4 anonymization is pending Phase 3 review.
+- Phase 5 cohort calculation is pending Phase 4 review.
 - The required cohort calculation belongs to Phase 5. Frontend, containers, and deployment are scheduled for later phases.
 
 The plan uses **ClinicaFlow**, the project name specified in the body of `PRD.md`. Its heading uses **ClinicalLens**.

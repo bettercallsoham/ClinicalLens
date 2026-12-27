@@ -36,6 +36,18 @@ uv run --group ingestion --env-file .env clinicaflow --normalize RUN_ID
 
 The command prints per-file and per-rule counts. The `clinicaflow.normalization_files`, `clinicaflow.normalization_rule_counts`, and `clinicaflow.normalization_audit` tables provide reconciliation, aggregate impacts, and local row lineage. The same source run and rule version reuse the committed result. See [ADR 002](docs/adr/002-versioned-normalization.md) for the rules and their limits.
 
+## Publish a protected snapshot
+
+Before ingesting, set `CLINICAFLOW_IDENTITY_KEY` to a randomly generated 32-byte key encoded as 64 hex characters. Set `CLINICAFLOW_IDENTITY_SCOPE` to a stable label for the dataset. Keep the key in a secret manager or the ignored local `.env`. Use the same key and scope for repeat loads of the same dataset.
+
+Run ingestion and normalization, then use the normalization run ID.
+
+```sh
+uv run --group ingestion --env-file .env clinicaflow --anonymize NORMALIZATION_RUN_ID
+```
+
+The command prints a snapshot ID and reuses the published snapshot when repeated. Runs ingested without an identity key and scope require re-ingestion before publication. Keep the database local and restrict snapshot access to authorized application operators. See [ADR 003](docs/adr/003-protected-clinical-snapshots.md).
+
 ## Checks
 
 ```sh

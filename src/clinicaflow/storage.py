@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.resources import files
@@ -13,6 +13,7 @@ from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
 from clinicaflow.config import ConfigurationError
+from clinicaflow.identity import IDENTITY_VERSION, Identity
 from clinicaflow.sources import SOURCES, InputFileError, read_batches
 
 if TYPE_CHECKING:
@@ -52,10 +53,15 @@ def connect_local(dsn: str) -> psycopg.Connection:
 
 
 def _copy(
-    cursor: psycopg.Cursor, table: str, columns: tuple[str, ...], rows: Iterable[tuple]
+    cursor: psycopg.Cursor,
+    table: str,
+    columns: tuple[str, ...],
+    rows: Iterable[tuple],
+    *,
+    schema: str = "clinicaflow",
 ) -> None:
     query = sql.SQL("COPY {} ({}) FROM STDIN").format(
-        sql.Identifier("clinicaflow", table),
+        sql.Identifier(schema, table),
         sql.SQL(", ").join(map(sql.Identifier, columns)),
     )
     with cursor.copy(query) as copy:
@@ -64,7 +70,7 @@ def _copy(
 
 
 def ingest(
-    directory: Path, dsn: str
+    directory: Path, dsn: str, *, identity: Identity | None = None
 ) -> tuple[UUID, tuple[FileCounts, ...]]:
     try:
         from clinicaflow.ingestion import BatchValidator
@@ -81,10 +87,13 @@ def ingest(
                 cursor.execute("SELECT pg_advisory_xact_lock(1936289127)")
                 schema = files("clinicaflow").joinpath("schema.sql").read_text("utf-8")
                 cursor.execute(schema)
+                if identity is not None:
+                    path = files("clinicaflow").joinpath("identity.sql")
+                    cursor.execute(path.read_text("utf-8"))
             try:
                 with conn.transaction(), conn.cursor() as cursor:
                     counts = _load_run(
-                        cursor, directory, run_id, started_at, BatchValidator()
+                        cursor, directory, run_id, started_at, BatchValidator(), identity
                     )
             except InputFileError as error:
                 # A framing failure stops the run. Keep its safe location and
@@ -113,6 +122,7 @@ def _load_run(
     run_id: UUID,
     started_at: datetime,
     validator: BatchValidator,
+    identity: Identity | None = None,
 ) -> tuple[FileCounts, ...]:
     cursor.execute(
         """
@@ -152,9 +162,31 @@ def _load_run(
              file_counts.loaded, file_counts.rejected),
         )
         counts.append(file_counts)
+        if source.name == "patients" and identity is not None:
+            _store_identities(cursor, run_id, identity, validator.patient_keys)
     cursor.execute(
         "UPDATE clinicaflow.ingestion_runs "
         "SET finished_at = clock_timestamp() WHERE run_id = %s",
         (run_id,),
     )
     return tuple(counts)
+
+
+def _store_identities(
+    cursor: psycopg.Cursor,
+    run_id: UUID,
+    identity: Identity,
+    patient_keys: Mapping[str, int],
+) -> None:
+    cursor.execute(
+        "INSERT INTO clinicaflow_private.identity_runs (run_id, identity_version) "
+        "VALUES (%s, %s)",
+        (run_id, IDENTITY_VERSION),
+    )
+    _copy(
+        cursor,
+        "patient_identities",
+        ("run_id", "patient_key", "patient_id"),
+        ((run_id, ordinal, identity.patient_id(source)) for source, ordinal in patient_keys.items()),
+        schema="clinicaflow_private",
+    )

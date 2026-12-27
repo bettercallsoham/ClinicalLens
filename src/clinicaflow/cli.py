@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from clinicaflow.config import LOG_LEVELS, ConfigurationError, Settings
+from clinicaflow.identity import Identity
 
 
 class ArgumentParser(argparse.ArgumentParser):
@@ -16,7 +17,7 @@ class ArgumentParser(argparse.ArgumentParser):
 def main(argv: Sequence[str] | None = None) -> int:
     parser = ArgumentParser(
         prog="clinicaflow",
-        description="Check, ingest, or normalize ClinicaFlow data.",
+        description="Check, ingest, normalize, or anonymize ClinicaFlow data.",
         allow_abbrev=False,
     )
     parser.add_argument(
@@ -40,6 +41,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         metavar="RUN_ID",
         help="normalize a completed local PostgreSQL ingestion run",
     )
+    mode.add_argument(
+        "--anonymize",
+        metavar="RUN_ID",
+        help="publish a protected snapshot from a completed normalization run",
+    )
     args = parser.parse_args(argv)
 
     logger = logging.Logger("clinicaflow", level=logging.INFO)
@@ -47,12 +53,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
     logger.addHandler(handler)
 
-    if args.normalize is not None:
+    if args.normalize is not None or args.anonymize is not None:
         level = args.log_level.upper()
         if level not in LOG_LEVELS:
             logger.error("Log level must be DEBUG, INFO, WARNING, or ERROR.")
             return 2
         logger.setLevel(level)
+        if args.anonymize is not None:
+            return _anonymize(args.anonymize, logger)
         return _normalize(args.normalize, logger)
 
     try:
@@ -90,7 +98,11 @@ def _ingest(settings: Settings, logger: logging.Logger) -> int:
         return 2
 
     try:
-        run_id, counts = ingest(settings.data_dir, dsn)
+        identity = Identity.from_config(
+            os.environ.get("CLINICAFLOW_IDENTITY_KEY"),
+            os.environ.get("CLINICAFLOW_IDENTITY_SCOPE"),
+        )
+        run_id, counts = ingest(settings.data_dir, dsn, identity=identity)
     except (ConfigurationError, InputFileError, StorageError) as error:
         logger.error("%s", error)
         return 2
@@ -141,4 +153,33 @@ def _normalize(raw_run_id: str, logger: logging.Logger) -> int:
     for filename, rule, affected in effects:
         logger.info("%s: %s affected %d rows", filename, rule, affected)
     logger.info("Normalization complete. Run ID: %s", normalization_id)
+    return 0
+
+
+def _anonymize(raw_run_id: str, logger: logging.Logger) -> int:
+    try:
+        run_id = UUID(raw_run_id)
+    except ValueError:
+        logger.error("--anonymize requires a valid normalization run ID.")
+        return 2
+    dsn = os.environ.get("CLINICAFLOW_DSN", "")
+    if not dsn.strip():
+        logger.error("Set CLINICAFLOW_DSN to connect to local PostgreSQL.")
+        return 2
+    try:
+        from clinicaflow.privacy import anonymize
+        from clinicaflow.storage import StorageError
+    except ImportError:
+        logger.error("Install ingestion dependencies with uv sync --group ingestion.")
+        return 2
+
+    try:
+        snapshot_id = anonymize(dsn, run_id)
+    except (ConfigurationError, StorageError) as error:
+        logger.error("%s", error)
+        return 2
+    except Exception:
+        logger.error("Publication stopped unexpectedly. No partial result was published.")
+        return 2
+    logger.info("Protected snapshot complete. Snapshot ID: %s", snapshot_id)
     return 0
