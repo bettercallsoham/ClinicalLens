@@ -15,7 +15,7 @@ class ArgumentParser(argparse.ArgumentParser):
 def main(argv: Sequence[str] | None = None) -> int:
     parser = ArgumentParser(
         prog="clinicaflow",
-        description="Check a folder for the four ClinicaFlow input files.",
+        description="Check an input folder or ingest it into local PostgreSQL.",
         allow_abbrev=False,
     )
     parser.add_argument(
@@ -27,6 +27,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--log-level",
         default=os.environ.get("CLINICAFLOW_LOG_LEVEL", "INFO"),
         help="DEBUG, INFO, WARNING, or ERROR (or set CLINICAFLOW_LOG_LEVEL)",
+    )
+    parser.add_argument(
+        "--ingest",
+        action="store_true",
+        help="load the CSVs into local PostgreSQL using CLINICAFLOW_DSN",
     )
     args = parser.parse_args(argv)
 
@@ -50,5 +55,42 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger.error("Missing required files: %s", ", ".join(missing))
         return 2
 
+    if args.ingest:
+        return _ingest(settings, logger)
+
     logger.info("Input folder check passed. All four required CSV files are present.")
+    return 0
+
+def _ingest(settings: Settings, logger: logging.Logger) -> int:
+    dsn = os.environ.get("CLINICAFLOW_DSN", "")
+    if not dsn.strip():
+        logger.error("Set CLINICAFLOW_DSN to connect to local PostgreSQL.")
+        return 2
+
+    try:
+        from clinicaflow.sources import InputFileError
+        from clinicaflow.storage import StorageError, ingest
+    except ImportError:
+        logger.error("Install ingestion dependencies with uv sync --group ingestion.")
+        return 2
+
+    try:
+        run_id, counts = ingest(settings.data_dir, dsn)
+    except (ConfigurationError, InputFileError, StorageError) as error:
+        logger.error("%s", error)
+        return 2
+    except Exception:
+        # Unexpected library errors can carry input values or database details.
+        logger.error("Ingestion stopped unexpectedly. No partial load was published.")
+        return 2
+
+    for file in counts:
+        logger.info(
+            "%s: %d seen, %d loaded, %d rejected",
+            file.filename,
+            file.seen,
+            file.loaded,
+            file.rejected,
+        )
+    logger.info("Ingestion complete. Run ID: %s", run_id)
     return 0

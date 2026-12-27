@@ -1,26 +1,37 @@
 # ClinicaFlow
 
-ClinicaFlow is a privacy-first clinical data platform for Dumroo Hackathon Problem 3. The Phase 1 CLI checks whether a local folder contains the four expected input files.
+ClinicaFlow is a privacy-first clinical data platform for Dumroo Hackathon Problem 3.
 
 ## Setup
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run these commands from the project root:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run from the project root:
 
 ```sh
 uv sync
 uv run clinicaflow --data-dir "path/to/dataset"
 ```
 
-The folder can be anywhere on the local machine. It must contain `patients.csv`, `conditions.csv`, `medications.csv`, and `observations.csv`. The check reads file metadata only and exits with status 2 for configuration or file errors.
+The folder must contain `patients.csv`, `conditions.csv`, `medications.csv`, and `observations.csv`. The default command checks the filenames and exits with status 2 for configuration or file errors. The CLI accepts `--data-dir` and `--log-level`, which override `CLINICAFLOW_DATA_DIR` and `CLINICAFLOW_LOG_LEVEL`.
 
-Set `CLINICAFLOW_DATA_DIR` or pass `--data-dir` to supply the folder. Set `CLINICAFLOW_LOG_LEVEL` or pass `--log-level` to control logging. CLI options take precedence. To use a file for environment variables, copy `.env.example` to `.env` and run `uv run --env-file .env clinicaflow`.
+## Ingest into local PostgreSQL
+
+Create a dedicated database on a local PostgreSQL server and use a role that can create the `clinicaflow` schema in it. Copy `.env.example` to `.env`, then set `CLINICAFLOW_DSN` to a DSN for that database. Use local credential storage or keep the credentials in the ignored `.env` file.
+
+```sh
+uv sync --group ingestion
+uv run --group ingestion --env-file .env clinicaflow --ingest --data-dir "path/to/dataset"
+```
+
+The command prints counts per file and a run ID. Use `clinicaflow.ingestion_runs`, `clinicaflow.ingestion_files`, and `clinicaflow.ingestion_rejections` for local review. Lineage uses a CSV **record number** with the header at record 1. Quoted newlines stay within the same record. Each committed file balances rows seen against rows loaded and rejected. A header error or unreadable CSV framing rolls back all rows in that run and retains a sanitized failure entry. A subsequent ingest creates a new run.
+
+Phase 2 stores a projection for downstream processing. Source patient identifiers, names, addresses, and other direct patient attributes stay out of PostgreSQL. The database retains clinical text and dates for later phases, so keep it local and restrict access to the ingestion operator. Stable research pseudonyms and normalization are scheduled for later phases.
 
 ## Checks
 
 ```sh
-uv run pytest
+uv run --group ingestion pytest
 uv run ruff check .
 uv run ruff format --check .
 ```
 
-`pyproject.toml` declares the optional `ingestion` and `api` dependency groups for later phases. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the selected stack and phase status.
+Set `CLINICAFLOW_TEST_DSN` to a disposable local PostgreSQL database to run the transaction test. It writes synthetic ingestion runs and a failure record. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for phase status.

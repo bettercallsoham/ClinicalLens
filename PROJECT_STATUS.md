@@ -2,7 +2,7 @@
 
 ## Phase 0 completed
 
-- Read `AGENT.md` and reviewed both pages of the hackathon brief.
+- Read `PRD.md` and reviewed both pages of the hackathon brief.
 - Inspected the workspace and profiled all 1,891,032 CSV records locally. The four file counts match the brief, patient keys are unique, and every clinical row resolves to a supplied patient.
 - Found 1,249 excess observations matching all parsed fields, 66 additional medication rows sharing patient, encounter, start, stop and code with another row, 70 medication stop dates earlier than start dates, and five numeric observation codes with multiple unit labels. These findings inform the proposed validation rules.
 - Confirmed the required source coding. Type 2 diabetes is SNOMED `44054006`, the supplied metformin formulation uses RxNorm `860975`, and all observations with LOINC `4548-4` are numeric and use `%`.
@@ -19,7 +19,7 @@
 | Frontend | Next.js + TypeScript |
 | Styling | Tailwind CSS + shadcn/ui |
 | Charts | Apache ECharts |
-| Testing | pytest |~
+| Testing | pytest |
 | Code quality | Ruff |
 | Dependency management | uv |
 | Containerization | Docker |
@@ -43,10 +43,25 @@ Phase 1 uses Python 3.13 and a uv-managed package. The ingestion dependency grou
 - Built and inspected the wheel and source distribution with Hatchling. Both matched the source allowlist, and the wheel's CLI entry point passed the supplied-folder check.
 - uv and Ruff downloads timed out in this environment. The uv lockfile, sync verification, and Ruff checks are pending.
 
+## Phase 2 ingestion and audit trail
+
+- Added opt-in local PostgreSQL ingestion with bounded CSV framing, Polars validation, COPY writes, and a transaction for each run. The filename-only CLI check remains the default.
+- Added per-file counts, safe rejection reasons, source record ordinals, and run-scoped clinical tables. An unrecoverable source framing or header error rolls back the load and records a sanitized failure.
+- Direct patient identifiers, names, and addresses stay out of the database. The local store retains clinical values for later phases. The first structurally valid row for a patient key is accepted, and later rows with that key are rejected and audited.
+- Recorded implementation trade-offs and unresolved policies in the decision log and ADR 001.
+
+### Phase 2 verification
+
+- Pytest ran 14 tests successfully and skipped three that require Polars. The official Windows Polars wheel download timed out.
+- The CSV reader framed all 1,891,032 supplied records in 18.30 seconds, with zero structural rejections and a maximum of 10,000 records per batch. This time covers CSV framing only.
+- A disposable PostgreSQL 17 smoke test verified schema creation, COPY, deferred audit linkage, the patient foreign key, and the file-count reconciliation constraint.
+- A separate Psycopg test verified COPY preserved multiline text and that an invalid foreign key rolled back earlier writes in the same transaction.
+- Built and inspected the wheel and source distribution. Both include the SQL schema and exclude the dataset.
+
 ## Pending work
 
-- Phase 2 will implement ingestion, schema validation, and the audit trail in PostgreSQL after review. The planned loading approach is bounded Polars processing and batched PostgreSQL writes, with benchmark results to determine batch defaults.
+- Complete the Phase 2 integration verification with Polars and a disposable local PostgreSQL database. Measure full-load runtime and memory before tuning batch defaults.
+- Phase 3 normalization and data quality is pending Phase 2 review.
 - The required cohort calculation belongs to Phase 5. Frontend, containers, and deployment are scheduled for later phases.
 
-The plan uses **ClinicaFlow**, the project name specified in the body of `AGENT.md`. Its heading uses **ClinicalLens**.
-~
+The plan uses **ClinicaFlow**, the project name specified in the body of `PRD.md`. Its heading uses **ClinicalLens**.
