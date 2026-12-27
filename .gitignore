@@ -1,0 +1,61 @@
+# Input datasets and archives
+*.csv
+*.csv.gz
+*.parquet
+*.arrow
+*.ndjson.gz
+*.zip
+/data/
+/references/coherent-clinical-data-csv/
+
+# Credentials and local configuration
+.env
+.env.*
+*.env
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+.pgpass
+pgpass.conf
+secrets/
+
+# Database files, reports, and logs
+/artifacts/
+/output/
+/reports/
+/pgdata/
+/tmp/
+*.db
+*.db-*
+*.duckdb
+*.duckdb.*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.dump
+*.backup
+*.sql.gz
+*.log
+
+# Python environments, tooling, and builds
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Frontend and local hosting artifacts
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.vercel/

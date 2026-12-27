@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "clinicaflow"
+version = "0.1.0"
+description = "Privacy-first clinical data pipeline"
+requires-python = ">=3.13"
+
+[project.scripts]
+clinicaflow = "clinicaflow.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/clinicaflow"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/pyproject.toml", "/README.md"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4,<10",
+    "ruff>=0.11,<1",
+]
+ingestion = [
+    "polars>=1.30,<2",
+    "psycopg[binary]>=3.2,<4",
+]
+api = [
+    "fastapi>=0.115,<1",
+    "pydantic>=2.11,<3",
+    "uvicorn>=0.34,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-config --strict-markers"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
