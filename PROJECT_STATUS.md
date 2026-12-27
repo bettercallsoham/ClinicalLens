@@ -73,10 +73,17 @@ Phase 1 uses Python 3.13 and a uv-managed package. The ingestion dependency grou
 - Verified with 29 passing tests, including PostgreSQL checks for stability after source row reordering, restricted schema grants, projection, and refusal of missing or incomplete mappings. Three Phase 2 tests still skip because Polars is unavailable.
 - Older runs require re-ingestion with the identity key and scope. The protected snapshot remains local and pseudonymized. The full supplied fixture remains unverified.
 
+## Phase 5 research cohort
+
+- Added the read-only metformin and HbA1c cohort query and the --cohort command. It reports distinct-patient counts after each predicate and suppresses counts below 10.
+- The supplied fixture yielded **66 qualifying patients**. Both leap-day birthday conventions gave the same result. The stages were 3,539 patients, 382 with type 2 diabetes, 215 with dated metformin use, 215 aged 18 or older at first use, and 206 with a later HbA1c.
+- An independent CSV calculation agreed at every stage with PostgreSQL on a separately prepared protected test snapshot. This verifies the cohort logic on the supplied fixture. The normal Polars ingestion-to-publication path still awaits full-fixture verification.
+- PostgreSQL suite result: 49 passed, 3 skipped. The three skipped tests are from Phase 2 and require Polars. ADR 004 records the exact predicates and leap-day handling.
+
 ## Pending work
 
 - Complete the Phase 2 integration verification with Polars and a disposable local PostgreSQL database. Measure full-load runtime and memory before tuning batch defaults.
-- Phase 5 cohort calculation is pending Phase 4 review.
-- The required cohort calculation belongs to Phase 5. Frontend, containers, and deployment are scheduled for later phases.
+- Phase 6 aggregate API is pending Phase 5 review.
+- Frontend, containers, and deployment are scheduled for later phases.
 
 The plan uses **ClinicaFlow**, the project name specified in the body of `PRD.md`. Its heading uses **ClinicalLens**.

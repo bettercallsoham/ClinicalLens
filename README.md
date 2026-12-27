@@ -48,6 +48,16 @@ uv run --group ingestion --env-file .env clinicaflow --anonymize NORMALIZATION_R
 
 The command prints a snapshot ID and reuses the published snapshot when repeated. Runs ingested without an identity key and scope require re-ingestion before publication. Keep the database local and restrict snapshot access to authorized application operators. See [ADR 003](docs/adr/003-protected-clinical-snapshots.md).
 
+## Run the research cohort
+
+Use the snapshot ID from `--anonymize`.
+
+```sh
+uv run --group ingestion --env-file .env clinicaflow --cohort SNAPSHOT_ID
+```
+
+The command prints distinct-patient counts for each cohort stage. Counts below 10 are suppressed. See [ADR 004](docs/adr/004-metformin-hba1c-cohort.md) for the exact rules and handling of leap-day birthdays.
+
 ## Checks
 
 ```sh

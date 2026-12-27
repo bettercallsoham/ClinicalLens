@@ -17,7 +17,7 @@ class ArgumentParser(argparse.ArgumentParser):
 def main(argv: Sequence[str] | None = None) -> int:
     parser = ArgumentParser(
         prog="clinicaflow",
-        description="Check, ingest, normalize, or anonymize ClinicaFlow data.",
+        description="Prepare ClinicaFlow data and run the research cohort.",
         allow_abbrev=False,
     )
     parser.add_argument(
@@ -46,6 +46,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         metavar="RUN_ID",
         help="publish a protected snapshot from a completed normalization run",
     )
+    mode.add_argument(
+        "--cohort",
+        metavar="SNAPSHOT_ID",
+        help="run the metformin and HbA1c cohort against a protected snapshot",
+    )
     args = parser.parse_args(argv)
 
     logger = logging.Logger("clinicaflow", level=logging.INFO)
@@ -53,12 +58,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
     logger.addHandler(handler)
 
-    if args.normalize is not None or args.anonymize is not None:
+    if any(mode is not None for mode in (args.normalize, args.anonymize, args.cohort)):
         level = args.log_level.upper()
         if level not in LOG_LEVELS:
             logger.error("Log level must be DEBUG, INFO, WARNING, or ERROR.")
             return 2
         logger.setLevel(level)
+        if args.cohort is not None:
+            return _cohort(args.cohort, logger)
         if args.anonymize is not None:
             return _anonymize(args.anonymize, logger)
         return _normalize(args.normalize, logger)
@@ -182,4 +189,33 @@ def _anonymize(raw_run_id: str, logger: logging.Logger) -> int:
         logger.error("Publication stopped unexpectedly. No partial result was published.")
         return 2
     logger.info("Protected snapshot complete. Snapshot ID: %s", snapshot_id)
+    return 0
+
+
+def _cohort(raw_snapshot_id: str, logger: logging.Logger) -> int:
+    try:
+        snapshot_id = UUID(raw_snapshot_id)
+    except ValueError:
+        logger.error("--cohort requires a valid protected snapshot ID.")
+        return 2
+    dsn = os.environ.get("CLINICAFLOW_DSN", "")
+    if not dsn.strip():
+        logger.error("Set CLINICAFLOW_DSN to connect to local PostgreSQL.")
+        return 2
+    try:
+        from clinicaflow.cohort import RESEARCH_QUESTION, run_cohort
+        from clinicaflow.storage import StorageError
+    except ImportError:
+        logger.error("Install ingestion dependencies with uv sync --group ingestion.")
+        return 2
+
+    try:
+        counts = run_cohort(dsn, snapshot_id)
+    except (ConfigurationError, StorageError) as error:
+        logger.error("%s", error)
+        return 2
+
+    print(RESEARCH_QUESTION)
+    for stage, value in counts.report():
+        print(f"{stage}: {value}")
     return 0
