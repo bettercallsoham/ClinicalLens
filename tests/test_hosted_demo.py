@@ -2,7 +2,7 @@ import json
 import sys
 from pathlib import Path
 from unittest.mock import patch
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
@@ -75,21 +75,15 @@ def test_hosted_demo_disables_localhost_trusted_host_middleware(monkeypatch):
     assert not any(m.cls is TrustedHostMiddleware for m in hosted_app.user_middleware)
 
 
-def test_bundled_demo_artifacts_are_synthetic_and_valid():
+def test_bundled_demo_artifacts_are_aggregate_only():
     demo_dir = Path(__file__).resolve().parent.parent / "frontend" / "demo"
-    protected = json.loads((demo_dir / "protected.json").read_text(encoding="utf-8"))
-    assert protected["source"] == "synthetic"
-    UUID(protected["snapshot_id"])
-    assert len(protected["rows"]["patients"]) == 12
-    assert len(protected["rows"]["snapshots"]) == 1
+    assert not (demo_dir / "protected.json").exists()
+    assert not (demo_dir / "verification-clean.json").exists()
+    assert not (demo_dir / "verification-malformed.json").exists()
 
-    for name in (
-        "dashboard.json",
-        "verification-clean.json",
-        "verification-malformed.json",
-    ):
-        report = json.loads((demo_dir / name).read_text(encoding="utf-8"))
-        assert report["version"] == 1
-        assert report["cohort"][-1]["count"] == 10
-        assert "fixture-private-identifier" not in json.dumps(report)
-        assert protected["snapshot_id"] not in json.dumps(report)
+    report = json.loads((demo_dir / "dashboard.json").read_text(encoding="utf-8"))
+    assert report["version"] == 1
+    assert report["cohort"][0]["count"] == 3539
+    assert report["cohort"][-1]["count"] == 66
+    assert report["date_shift"]["cohort_matches"] is True
+    assert report["date_shift"]["before"] == report["date_shift"]["after"] == 66

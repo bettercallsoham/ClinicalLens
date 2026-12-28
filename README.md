@@ -2,17 +2,6 @@
 
 ClinicalLens is a privacy-first clinical data platform for Dumroo Hackathon Problem 3.
 
-## Vercel synthetic demo
-
-The local workflow below continues to use the supplied CSVs and local PostgreSQL. The hosted demo uses a separate, synthetic 12-patient fixture. Its cohort count is 10. The supplied CSVs and local database remain on the developer machine.
-
-1. Run the local pipeline setup described below. Generate the synthetic artifacts with `uv run --locked --group ingestion --env-file .env python tests/export_hosted_demo.py`. Commit the three aggregate JSON files in `frontend/demo/` and the synthetic `protected.json`. All four are generated from test fixtures.
-2. Create a Neon PostgreSQL database from the Vercel Marketplace. Set `CLINICAFLOW_DEMO_ADMIN_DSN` locally to its unpooled owner DSN (`DATABASE_URL_UNPOOLED`) with `sslmode=require`. Generate a distinct password for the read-only role and set `CLINICAFLOW_DEMO_API_PASSWORD` locally. Run `uv run --locked --group ingestion python tests/seed_hosted_demo.py`. The seeder accepts only the generated synthetic snapshot and creates restricted research tables.
-3. Import the repository into Vercel as a Python API project with the repository root as its Root Directory. Set `CLINICAFLOW_HOSTED_DEMO=1`, `CLINICAFLOW_SNAPSHOT_ID` to the ID in `frontend/demo/protected.json`, and `CLINICAFLOW_API_DSN` to a Neon connection string for `clinicaflow_api` with `sslmode=require`. The project entrypoint is `app:app` and its runtime dependencies are declared in `pyproject.toml` (`uv.lock`). Verify `/counts/diagnosis?code=44054006` returns `{"count":12}`.
-4. Import the same repository as a separate Next.js project with Root Directory `frontend`. Set `CLINICAFLOW_QUERY_ORIGIN` to the HTTPS URL of the API project. `frontend/next.config.ts` traces only the three aggregate demo JSON files (excluding `protected.json`) into the server bundle. Deploy and check the dashboard cohort count of 10, the synthetic fixture comparison, the live diagnosis query, and the small-count refusal.
-
-Keep the database owner DSN and role password in local secret storage or Vercel environment variables. Only the API project needs the read-only DSN. The local API continues to use the existing `.env` and `artifacts/snapshot.id`. The local dashboard continues to read `artifacts/dashboard.json`.
-
 ## Quick start
 
 Use Python 3.13, [uv](https://docs.astral.sh/uv/getting-started/installation/), Node 20.9 or newer, and local PostgreSQL. Copy `.env.example` to `.env` once. Set the dataset folder, a database-owner connection string, a random 32-byte identity key encoded as 64 hex characters, and a stable dataset scope. The supplied CSVs stay local and must be provided separately from the submission archive.
