@@ -168,6 +168,18 @@ def get(port: int, path: str, **params):
 
 
 def test_api_only_returns_counts_and_uniform_refusals(http_api):
+    assert get(http_api, "/") == (
+        200,
+        "no-store",
+        {
+            "service": "ClinicalLens Aggregate API",
+            "message": "Backend is live!",
+            "status": "ok",
+            "minimum_count": 10,
+            "endpoints": ["/counts/diagnosis", "/counts/drug", "/counts/lab"],
+            "docs": "/docs",
+        },
+    )
     assert get(http_api, "/counts/diagnosis", code="44054006") == (
         200,
         "no-store",

@@ -100,6 +100,21 @@ def create_app(store: QueryStore | None = None) -> FastAPI:
             {"detail": "The configured snapshot is unavailable."}, status_code=503
         )
 
+    @app.get("/")
+    def status() -> dict[str, object]:
+        return {
+            "service": "ClinicalLens Aggregate API",
+            "message": "Backend is live!",
+            "status": "ok",
+            "minimum_count": MIN_REPORT_COUNT,
+            "endpoints": [
+                "/counts/diagnosis",
+                "/counts/drug",
+                "/counts/lab",
+            ],
+            "docs": "/docs",
+        }
+
     @app.get("/counts/diagnosis", responses=ERROR_RESPONSES)
     def diagnosis(
         request: Request, query: Annotated[DiagnosisQuery, Query()]

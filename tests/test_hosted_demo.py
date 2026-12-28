@@ -18,7 +18,17 @@ def test_vercel_entrypoint_exports_fastapi_app():
 
     assert vercel_entry.app.title == "ClinicalLens Aggregate API"
     paths = {route.path for route in vercel_entry.app.routes}
-    assert {"/counts/diagnosis", "/counts/drug", "/counts/lab"}.issubset(paths)
+    assert {"/", "/counts/diagnosis", "/counts/drug", "/counts/lab"}.issubset(paths)
+
+    root_route = next(r for r in vercel_entry.app.routes if r.path == "/")
+    assert root_route.endpoint() == {
+        "service": "ClinicalLens Aggregate API",
+        "message": "Backend is live!",
+        "status": "ok",
+        "minimum_count": 10,
+        "endpoints": ["/counts/diagnosis", "/counts/drug", "/counts/lab"],
+        "docs": "/docs",
+    }
 
 
 def test_hosted_demo_connect_requires_tls_and_preserves_verify_full(monkeypatch):
