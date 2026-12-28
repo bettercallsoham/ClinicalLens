@@ -35,7 +35,7 @@ function WorkspaceHeader() {
     <header className="workspace-header">
       <div className="workspace-header-inner">
         <a className="flex items-center gap-2.5 font-semibold" href="#overview">
-          <Activity size={21} aria-hidden="true" /> ClinicaFlow
+          <Activity size={21} aria-hidden="true" /> ClinicalLens
         </a>
         <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label="Workspace sections">
           {navigation.map(([name, href, Icon]) => (

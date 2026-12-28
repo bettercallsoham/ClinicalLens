@@ -1,4 +1,4 @@
-# ClinicaFlow project status
+# ClinicalLens project status
 
 ## Phase 0 completed
 
@@ -125,10 +125,17 @@ Phase 1 uses Python 3.13 and a uv-managed package. The ingestion dependency grou
 - Restored the loopback FastAPI process. The dashboard proxy returned 382 for the diabetes diagnosis and HTTP 403 for a zero-match query.
 - Verified all 75 backend tests, the frontend production build and type check, and desktop and mobile dashboard behavior in Chrome. Replayed the shifted dataset against the original snapshot. The cohort stayed at 66 and all 35 quality metrics matched.
 
+## Vercel synthetic demo preparation
+
+- Approved separate synthetic hosted database and dashboard while retaining the local supplied-dataset workflow.
+- Added generated synthetic report and protected-row export, a hosted PostgreSQL seeder with a restricted API role, Vercel FastAPI entrypoint, and frontend selection of bundled demo reports on Vercel.
+- Completed `app.py` to export `clinicaflow.api:app`, added the API runtime dependencies to `[project.dependencies]` in `pyproject.toml` (and updated `uv.lock`) so Vercel installs them natively, preserved strict TLS modes with Neon pooler compatibility (`prepare_threshold=None`, `autocommit=True`) in `QueryStore._connect`, accepted `verify-ca`/`verify-full` and rejected blank passwords in `tests/seed_hosted_demo.py`, added `outputFileTracingIncludes` in `frontend/next.config.ts` to trace only the three aggregate demo JSON files (excluding `protected.json`), and removed the duplicate Decision 010 row from `decision-log.md`.
+- Added `tests/test_hosted_demo.py` (5 passing tests). Verified `ruff check .`, `ruff format --check .`, `uv lock --check --offline`, `pytest` (40 passed, 40 skipped without `CLINICAFLOW_TEST_DSN`), `frontend` TypeScript check, and `npm run build` (Next.js production build).
+- Seeded the hosted Neon PostgreSQL database with the synthetic 12-patient snapshot (`66b66d35-822c-4053-a240-6629b364effb`) and verified the least-privilege `clinicaflow_api` role over Neon's pooled TLS endpoint via `app:app` (`diagnosis=12`, `drug=12`, `lab_gt=10`, suppressed `lab_eq=HTTP 403`, invalid query `HTTP 422` without echoing input, `Cache-Control: no-store`, and `permission denied for table patients`).
+- Live Vercel deployment still requires pushing the uncommitted changes to GitHub, deploying the separate Python API project at the repository root, and setting `CLINICAFLOW_QUERY_ORIGIN` on the `frontend` project (`https://clinicallens-gold.vercel.app/`). The currently deployed frontend is still running commit `f44e635`, so it displays "Dashboard report unavailable" and returns `HTTP 503` from `/api/query` until those steps are completed.
+
 ## Follow-up outside the local submission
 
 - Profile peak memory before changing batch defaults. Full-fixture ingestion and both replay pipelines were verified in Phase 8.
 - Competition upload and hosted deployment remain pending.
 - The verified release uses local PostgreSQL, FastAPI, and Next.js.
-
-The plan uses **ClinicaFlow**, the project name specified in the body of `PRD.md`. Its heading uses **ClinicalLens**.

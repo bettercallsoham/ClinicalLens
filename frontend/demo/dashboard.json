@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "exported_at": "2026-12-28T12:06:41.556279+00:00",
+  "expected_files": 4,
+  "files": [
+    {
+      "file": "conditions.csv",
+      "seen": 12,
+      "loaded": 12,
+      "rejected": 0,
+      "kept": 12,
+      "excluded": 0
+    },
+    {
+      "file": "medications.csv",
+      "seen": 12,
+      "loaded": 12,
+      "rejected": 0,
+      "kept": 12,
+      "excluded": 0
+    },
+    {
+      "file": "observations.csv",
+      "seen": 12,
+      "loaded": 12,
+      "rejected": 0,
+      "kept": 12,
+      "excluded": 0
+    },
+    {
+      "file": "patients.csv",
+      "seen": 12,
+      "loaded": 12,
+      "rejected": 0,
+      "kept": 12,
+      "excluded": 0
+    }
+  ],
+  "rules": [
+    {
+      "stage": "normalization",
+      "rule": "missing_value",
+      "count": 48
+    },
+    {
+      "stage": "normalization",
+      "rule": "written_calendar_day",
+      "count": 24
+    },
+    {
+      "stage": "normalization",
+      "rule": "generic_drug",
+      "count": 12
+    }
+  ],
+  "cohort": [
+    {
+      "label": "Patients in snapshot",
+      "count": 12,
+      "status": "released"
+    },
+    {
+      "label": "Patients with type 2 diabetes",
+      "count": 12,
+      "status": "released"
+    },
+    {
+      "label": "With a dated metformin start",
+      "count": 12,
+      "status": "released"
+    },
+    {
+      "label": "Aged 18 or over at first metformin",
+      "count": 12,
+      "status": "released"
+    },
+    {
+      "label": "With an HbA1c on a later day",
+      "count": 12,
+      "status": "released"
+    },
+    {
+      "label": "With later HbA1c strictly above 5.7%",
+      "count": 10,
+      "status": "released"
+    }
+  ],
+  "question": "How many patients aged 18 or over when they started metformin, with type 2 diabetes, had at least one HbA1c above 5.7% after their first metformin date?",
+  "privacy": {
+    "snapshot_version": "1",
+    "rules_version": "1",
+    "minimum_count": 10
+  },
+  "adversarial": [
+    {
+      "label": "Wrong HbA1c unit",
+      "effect": "Incompatible numeric value cleared",
+      "status": "passed"
+    },
+    {
+      "label": "Impossible observation date",
+      "effect": "Invalid date excluded from temporal analysis",
+      "status": "passed"
+    },
+    {
+      "label": "Unknown patient reference",
+      "effect": "Orphan rejected and audited",
+      "status": "passed"
+    },
+    {
+      "label": "Single-patient query",
+      "effect": "Returned HTTP 403 and a sanitized refusal event",
+      "status": "passed"
+    }
+  ],
+  "date_shift": {
+    "cohort_matches": true,
+    "metrics": 31,
+    "changed_metrics": 0,
+    "before": 10,
+    "after": 10
+  }
+}

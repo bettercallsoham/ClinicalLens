@@ -48,15 +48,17 @@ export type DashboardReport = {
 };
 
 const artifacts = resolve(process.cwd(), "..", "artifacts");
+const bundled = resolve(process.cwd(), "demo");
+const reportDirectory = process.env.VERCEL === "1" ? bundled : artifacts;
 
 export function readReport() {
-  return readAggregateReport(process.env.CLINICAFLOW_REPORT_PATH ?? resolve(artifacts, "dashboard.json"));
+  return readAggregateReport(process.env.CLINICAFLOW_REPORT_PATH ?? resolve(reportDirectory, "dashboard.json"));
 }
 
 export async function readVerificationComparison() {
   const [clean, malformed] = await Promise.all([
-    readAggregateReport(resolve(artifacts, "verification-clean.json")),
-    readAggregateReport(resolve(artifacts, "verification-malformed.json")),
+    readAggregateReport(resolve(reportDirectory, "verification-clean.json")),
+    readAggregateReport(resolve(reportDirectory, "verification-malformed.json")),
   ]);
   if (!clean || !malformed) return null;
 

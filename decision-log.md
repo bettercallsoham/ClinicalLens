@@ -11,3 +11,4 @@
 | [007 · Date shifting and quality comparison](README.md#phase-8-bonus-verification) | Phase 8 | Use a full Gregorian cycle to preserve the age boundary and compare aggregate audit metrics across runs. |
 | [008 · Research dashboard data boundary](README.md#phase-9-research-dashboard) | Phase 9 | Export operator aggregates locally and proxy live queries through the existing restricted API. |
 | [009 · Local submission workflow](README.md#quick-start) | Phase 10 | Reuse the existing pipeline stages, keep the API snapshot pointer local, and package only source and submission material. |
+| [010 · Synthetic hosted demo](README.md#vercel-synthetic-demo) | Approved follow-up | Keep the supplied CSVs and local PostgreSQL workflow on the developer machine. Publish only generated synthetic aggregates and protected synthetic rows to a separate Vercel and hosted PostgreSQL demo. |

@@ -72,7 +72,7 @@ class QueryStore:
         )
         try:
             with (
-                connect_local(self.dsn) as conn,
+                self._connect() as conn,
                 conn.transaction(),
                 conn.cursor() as cursor,
             ):
@@ -93,3 +93,27 @@ class QueryStore:
                 return result[0]
         except (psycopg.Error, ConfigurationError):
             raise StorageError("The configured snapshot is unavailable.") from None
+
+    def _connect(self) -> psycopg.Connection:
+        if os.environ.get("CLINICAFLOW_HOSTED_DEMO") != "1":
+            return connect_local(self.dsn)
+        from psycopg.conninfo import conninfo_to_dict
+
+        options = conninfo_to_dict(self.dsn)
+        sslmode = options.get("sslmode")
+        if not options.get("host") or sslmode in {
+            "disable",
+            "allow",
+            "prefer",
+        }:
+            raise ConfigurationError(
+                "Hosted demo requires a TLS PostgreSQL connection."
+            )
+        connect_kwargs: dict[str, object] = {
+            "autocommit": True,
+            "connect_timeout": 5,
+            "prepare_threshold": None,
+        }
+        if not sslmode:
+            connect_kwargs["sslmode"] = "require"
+        return psycopg.connect(self.dsn, **connect_kwargs)

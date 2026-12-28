@@ -56,13 +56,13 @@ export function QueryPanel({ minimum }: { minimum: number }) {
         setResult({
           kind: "error",
           message: response.status === 503
-            ? "Check that the local Query API is running, then retry."
+            ? "Check that the Query API is running, then retry."
             : data.detail ?? "Could not run the query.",
         });
       }
     } catch {
       if (!controller.signal.aborted) {
-        setResult({ kind: "error", message: "Could not reach the local Query API." });
+        setResult({ kind: "error", message: "Could not reach the Query API." });
       }
     } finally {
       if (!controller.signal.aborted) setPending(false);

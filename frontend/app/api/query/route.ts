@@ -39,9 +39,11 @@ export async function POST(request: Request) {
   }
   try {
     const origin = new URL(process.env.CLINICAFLOW_QUERY_ORIGIN ?? "http://127.0.0.1:8000");
-    if (origin.protocol !== "http:" || origin.hostname !== "127.0.0.1"
+    const local = origin.protocol === "http:" && origin.hostname === "127.0.0.1";
+    const hosted = process.env.VERCEL === "1" && origin.protocol === "https:";
+    if ((!local && !hosted)
       || origin.username || origin.password) {
-      return reply(503, { detail: "The local Query API is unavailable." });
+      return reply(503, { detail: "The Query API is unavailable." });
     }
     const url = new URL("/counts/" + kind, origin);
     url.search = query.toString();
@@ -61,5 +63,5 @@ export async function POST(request: Request) {
   } catch {
     // The client receives the same response for connection and upstream errors.
   }
-  return reply(503, { detail: "The local Query API is unavailable." });
+  return reply(503, { detail: "The Query API is unavailable." });
 }

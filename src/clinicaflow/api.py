@@ -1,6 +1,7 @@
-"""Local aggregate-query HTTP API for a protected ClinicaFlow snapshot."""
+"""Local aggregate-query HTTP API for a protected ClinicalLens snapshot."""
 
 import logging
+import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from decimal import Decimal
@@ -67,8 +68,11 @@ def create_app(store: QueryStore | None = None) -> FastAPI:
         )
         yield
 
-    app = FastAPI(title="ClinicaFlow Aggregate API", lifespan=lifespan)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    app = FastAPI(title="ClinicalLens Aggregate API", lifespan=lifespan)
+    if os.environ.get("CLINICAFLOW_HOSTED_DEMO") != "1":
+        app.add_middleware(
+            TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"]
+        )
 
     @app.middleware("http")
     async def private_responses(

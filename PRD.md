@@ -26,7 +26,7 @@ Never modify the original dataset files. Never upload the dataset to an external
 
 ## 2. What we are building
 
-**Project name: ClinicaFlow**
+**Project name: ClinicalLens**
 
 A privacy-first clinical data platform that converts raw patient records into a clean, normalized, anonymized dataset that researchers can query safely.
 

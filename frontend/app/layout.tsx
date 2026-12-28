@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ClinicaFlow | Research workspace",
-  description: "Local aggregate research and data quality dashboard.",
+  title: "ClinicalLens | Research workspace",
+  description: "Aggregate clinical research and data quality dashboard.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
