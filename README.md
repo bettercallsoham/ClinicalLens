@@ -3,7 +3,7 @@
 Privacy-first clinical data platform for **Dumroo Hackathon 2026 — Problem 3**. Converts raw patient CSVs into a normalized, pseudonymized PostgreSQL snapshot served through a suppressed aggregate Query API (`k ≥ 10`) and research dashboard.
 
 - **Live dashboard:** https://clinicallens-gold.vercel.app/
-- **Live Query API:** https://clinical-lens-delta.vercel.app/
+- **Live Query API:** https://clinical-lens-delta.vercel.app/ - it says {"detail":"Not Found"} simply because the FastAPI backend has no homepage route defined at /. the backend is working:) 
 
 ## Research Result
 
