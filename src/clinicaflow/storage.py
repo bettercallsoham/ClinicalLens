@@ -93,7 +93,12 @@ def ingest(
             try:
                 with conn.transaction(), conn.cursor() as cursor:
                     counts = _load_run(
-                        cursor, directory, run_id, started_at, BatchValidator(), identity
+                        cursor,
+                        directory,
+                        run_id,
+                        started_at,
+                        BatchValidator(),
+                        identity,
                     )
             except InputFileError as error:
                 # A framing failure stops the run. Keep its safe location and
@@ -106,7 +111,13 @@ def ingest(
                              failure_record, failure_reason)
                         VALUES (%s, %s, 'failed', %s, %s, %s)
                         """,
-                        (run_id, started_at, error.filename, error.record, error.reason),
+                        (
+                            run_id,
+                            started_at,
+                            error.filename,
+                            error.record,
+                            error.reason,
+                        ),
                     )
                 raise
     except psycopg.Error:
@@ -158,8 +169,13 @@ def _load_run(
                 (run_id, source_file, rows_seen, rows_loaded, rows_rejected)
             VALUES (%s, %s, %s, %s, %s)
             """,
-            (run_id, source.filename, file_counts.seen,
-             file_counts.loaded, file_counts.rejected),
+            (
+                run_id,
+                source.filename,
+                file_counts.seen,
+                file_counts.loaded,
+                file_counts.rejected,
+            ),
         )
         counts.append(file_counts)
         if source.name == "patients" and identity is not None:
@@ -187,6 +203,9 @@ def _store_identities(
         cursor,
         "patient_identities",
         ("run_id", "patient_key", "patient_id"),
-        ((run_id, ordinal, identity.patient_id(source)) for source, ordinal in patient_keys.items()),
+        (
+            (run_id, ordinal, identity.patient_id(source))
+            for source, ordinal in patient_keys.items()
+        ),
         schema="clinicaflow_private",
     )

@@ -91,6 +91,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     logger.info("Input folder check passed. All four required CSV files are present.")
     return 0
 
+
 def _ingest(settings: Settings, logger: logging.Logger) -> int:
     dsn = os.environ.get("CLINICAFLOW_DSN", "")
     if not dsn.strip():
@@ -153,7 +154,9 @@ def _normalize(raw_run_id: str, logger: logging.Logger) -> int:
         logger.error("%s", error)
         return 2
     except Exception:
-        logger.error("Normalization stopped unexpectedly. No partial result was published.")
+        logger.error(
+            "Normalization stopped unexpectedly. No partial result was published."
+        )
         return 2
     for filename, seen, kept, excluded in counts:
         logger.info("%s: %d seen, %d kept, %d excluded", filename, seen, kept, excluded)
@@ -186,7 +189,9 @@ def _anonymize(raw_run_id: str, logger: logging.Logger) -> int:
         logger.error("%s", error)
         return 2
     except Exception:
-        logger.error("Publication stopped unexpectedly. No partial result was published.")
+        logger.error(
+            "Publication stopped unexpectedly. No partial result was published."
+        )
         return 2
     logger.info("Protected snapshot complete. Snapshot ID: %s", snapshot_id)
     return 0

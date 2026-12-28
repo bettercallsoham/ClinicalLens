@@ -34,7 +34,8 @@ class Source:
     @property
     def data_columns(self) -> tuple[str, ...]:
         return tuple(
-            f"{field.lower()}_key" if field in ("ENCOUNTER", "PAYER")
+            f"{field.lower()}_key"
+            if field in ("ENCOUNTER", "PAYER")
             else f"{field.lower()}_raw"
             for field in self.fields
         )
@@ -71,7 +72,16 @@ SOURCES = (
     ),
     Source(
         "observations",
-        ("DATE", "PATIENT", "ENCOUNTER", "CODE", "DESCRIPTION", "VALUE", "UNITS", "TYPE"),
+        (
+            "DATE",
+            "PATIENT",
+            "ENCOUNTER",
+            "CODE",
+            "DESCRIPTION",
+            "VALUE",
+            "UNITS",
+            "TYPE",
+        ),
         ("DATE", "ENCOUNTER", "CODE", "DESCRIPTION", "VALUE", "UNITS", "TYPE"),
         "PATIENT",
     ),

@@ -1,7 +1,6 @@
 """Local aggregate-query HTTP API for a protected ClinicaFlow snapshot."""
 
 import logging
-
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from decimal import Decimal
@@ -17,7 +16,6 @@ from clinicaflow.cohort import MIN_REPORT_COUNT
 from clinicaflow.privacy import RESEARCH_UNITS
 from clinicaflow.query_api_store import QueryStore
 from clinicaflow.storage import StorageError
-
 
 AUDIT_LOG = logging.getLogger("clinicaflow.audit")
 
@@ -64,7 +62,9 @@ ERROR_RESPONSES = {
 def create_app(store: QueryStore | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.query_store = store if store is not None else QueryStore.from_environment()
+        app.state.query_store = (
+            store if store is not None else QueryStore.from_environment()
+        )
         yield
 
     app = FastAPI(title="ClinicaFlow Aggregate API", lifespan=lifespan)
@@ -76,22 +76,30 @@ def create_app(store: QueryStore | None = None) -> FastAPI:
     ) -> Response:
         params = request.query_params
         if len(params.multi_items()) != len(params):
-            response = JSONResponse({"detail": "Invalid query parameters."}, status_code=422)
+            response = JSONResponse(
+                {"detail": "Invalid query parameters."}, status_code=422
+            )
         else:
             response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.exception_handler(RequestValidationError)
-    async def invalid_query(_request: Request, _error: RequestValidationError) -> JSONResponse:
+    async def invalid_query(
+        _request: Request, _error: RequestValidationError
+    ) -> JSONResponse:
         return JSONResponse({"detail": "Invalid query parameters."}, status_code=422)
 
     @app.exception_handler(StorageError)
     async def unavailable(_request: Request, _error: StorageError) -> JSONResponse:
-        return JSONResponse({"detail": "The configured snapshot is unavailable."}, status_code=503)
+        return JSONResponse(
+            {"detail": "The configured snapshot is unavailable."}, status_code=503
+        )
 
     @app.get("/counts/diagnosis", responses=ERROR_RESPONSES)
-    def diagnosis(request: Request, query: Annotated[DiagnosisQuery, Query()]) -> CountResponse:
+    def diagnosis(
+        request: Request, query: Annotated[DiagnosisQuery, Query()]
+    ) -> CountResponse:
         count = request.app.state.query_store.diagnosis(query.code)
         return _respond(count, "diagnosis")
 
@@ -110,7 +118,9 @@ def create_app(store: QueryStore | None = None) -> FastAPI:
     return app
 
 
-def _respond(count: int | None, kind: Literal["diagnosis", "drug", "lab"]) -> CountResponse:
+def _respond(
+    count: int | None, kind: Literal["diagnosis", "drug", "lab"]
+) -> CountResponse:
     if count is None or count < MIN_REPORT_COUNT:
         AUDIT_LOG.info("aggregate_refused kind=%s reason=minimum_count", kind)
         raise HTTPException(status_code=403, detail="Count suppressed.")
@@ -128,6 +138,10 @@ if __name__ == "__main__":
     AUDIT_LOG.propagate = False
 
     uvicorn.run(
-        app, host="127.0.0.1", port=8000, access_log=False, server_header=False,
+        app,
+        host="127.0.0.1",
+        port=8000,
+        access_log=False,
+        server_header=False,
         proxy_headers=False,
     )

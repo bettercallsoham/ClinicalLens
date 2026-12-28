@@ -82,7 +82,11 @@ def test_malformed_lab_has_safe_effect_and_audit(
     normalized, _, _ = normalize(adversarial_db, run)
     snapshot = anonymize(adversarial_db, normalized)
     cohort = run_cohort(adversarial_db, snapshot)
-    assert (cohort.adult_mar1, cohort.later_hba1c_mar1, cohort.qualifying_mar1) == (1, 0, 0)
+    assert (cohort.adult_mar1, cohort.later_hba1c_mar1, cohort.qualifying_mar1) == (
+        1,
+        0,
+        0,
+    )
     with connect_local(adversarial_db) as conn:
         report = conn.execute(
             """
@@ -121,7 +125,11 @@ def test_normalization_defense_rejects_orphan_and_audits(adversarial_db):
     normalized = uuid4()
     source = next(item for item in SOURCES if item.name == "conditions")
     tallies = Counter()
-    with connect_local(adversarial_db) as conn, conn.transaction(), conn.cursor() as cursor:
+    with (
+        connect_local(adversarial_db) as conn,
+        conn.transaction(),
+        conn.cursor() as cursor,
+    ):
         cursor.execute(
             """
             INSERT INTO clinicaflow.normalization_runs
@@ -143,7 +151,8 @@ def test_normalization_defense_rejects_orphan_and_audits(adversarial_db):
         _write_batch(cursor, source, [orphan], normalized, {}, tallies)
         assert tallies == Counter(excluded=1)
         assert cursor.execute(
-            "SELECT count(*) FROM clinicaflow.normalized_conditions WHERE normalization_id = %s",
+            "SELECT count(*) FROM clinicaflow.normalized_conditions "
+            "WHERE normalization_id = %s",
             (normalized,),
         ).fetchone() == (0,)
         assert cursor.execute(

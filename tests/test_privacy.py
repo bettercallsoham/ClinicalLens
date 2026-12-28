@@ -63,10 +63,23 @@ def seed_run(dsn, identity, order, *, missing_mapping=False):
             (run_id,),
         )
         _copy(
-            cursor, "patients",
-            ("run_id", "source_record", "patient_key", "birthdate_raw", "deathdate_raw"),
+            cursor,
+            "patients",
             (
-                (run_id, key, key, "1980-01-01" if source == SOURCE_ID else "1970-01-01", "")
+                "run_id",
+                "source_record",
+                "patient_key",
+                "birthdate_raw",
+                "deathdate_raw",
+            ),
+            (
+                (
+                    run_id,
+                    key,
+                    key,
+                    "1980-01-01" if source == SOURCE_ID else "1970-01-01",
+                    "",
+                )
                 for source, key in keys.items()
             ),
         )
@@ -75,34 +88,112 @@ def seed_run(dsn, identity, order, *, missing_mapping=False):
                 del keys[SOURCE_ID]
             _store_identities(cursor, run_id, identity, keys)
         _copy(
-            cursor, "conditions",
+            cursor,
+            "conditions",
             (
-                "run_id", "source_record", "patient_key", "start_raw", "stop_raw",
-                "encounter_key", "code_raw", "description_raw",
+                "run_id",
+                "source_record",
+                "patient_key",
+                "start_raw",
+                "stop_raw",
+                "encounter_key",
+                "code_raw",
+                "description_raw",
             ),
             [(run_id, 2, target, "2020-01-01", "", SOURCE_ID, "44054006", SOURCE_ID)],
         )
         _copy(
-            cursor, "medications",
+            cursor,
+            "medications",
             (
-                "run_id", "source_record", "patient_key", "start_raw", "stop_raw",
-                "payer_key", "encounter_key", "code_raw", "description_raw", "base_cost_raw",
-                "payer_coverage_raw", "dispenses_raw", "totalcost_raw", "reasoncode_raw",
+                "run_id",
+                "source_record",
+                "patient_key",
+                "start_raw",
+                "stop_raw",
+                "payer_key",
+                "encounter_key",
+                "code_raw",
+                "description_raw",
+                "base_cost_raw",
+                "payer_coverage_raw",
+                "dispenses_raw",
+                "totalcost_raw",
+                "reasoncode_raw",
                 "reasondescription_raw",
             ),
-            [(run_id, 2, target, "2020-01-02", "", SOURCE_ID, SOURCE_ID, "860975",
-              "Metformin 500 MG Oral Tablet", "", "", "", "", "", SOURCE_ID)],
+            [
+                (
+                    run_id,
+                    2,
+                    target,
+                    "2020-01-02",
+                    "",
+                    SOURCE_ID,
+                    SOURCE_ID,
+                    "860975",
+                    "Metformin 500 MG Oral Tablet",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "",
+                    SOURCE_ID,
+                )
+            ],
         )
         _copy(
-            cursor, "observations",
+            cursor,
+            "observations",
             (
-                "run_id", "source_record", "patient_key", "date_raw", "encounter_key",
-                "code_raw", "description_raw", "value_raw", "units_raw", "type_raw",
+                "run_id",
+                "source_record",
+                "patient_key",
+                "date_raw",
+                "encounter_key",
+                "code_raw",
+                "description_raw",
+                "value_raw",
+                "units_raw",
+                "type_raw",
             ),
             [
-                (run_id, 2, target, "2020-01-03", None, "4548-4", SOURCE_ID, "6.2", "%", "numeric"),
-                (run_id, 3, target, "2020-01-04", None, "2345-7", "", "6", SOURCE_ID, "numeric"),
-                (run_id, 4, target, "2020-01-05", None, "55555-5", "", SOURCE_ID, "", "text"),
+                (
+                    run_id,
+                    2,
+                    target,
+                    "2020-01-03",
+                    None,
+                    "4548-4",
+                    SOURCE_ID,
+                    "6.2",
+                    "%",
+                    "numeric",
+                ),
+                (
+                    run_id,
+                    3,
+                    target,
+                    "2020-01-04",
+                    None,
+                    "2345-7",
+                    "",
+                    "6",
+                    SOURCE_ID,
+                    "numeric",
+                ),
+                (
+                    run_id,
+                    4,
+                    target,
+                    "2020-01-05",
+                    None,
+                    "55555-5",
+                    "",
+                    SOURCE_ID,
+                    "",
+                    "text",
+                ),
             ],
         )
     return normalize(dsn, run_id)[0]
@@ -144,12 +235,15 @@ def test_postgres_publishes_stable_minimized_snapshot(privacy_db):
         )
         assert cursor.fetchone() == ("860975", True)
         cursor.execute(
-            "SELECT lab_code, numeric_value, unit FROM clinicaflow_research.observations "
+            "SELECT lab_code, numeric_value, unit "
+            "FROM clinicaflow_research.observations "
             "WHERE snapshot_id = %s ORDER BY observation_date",
             (snapshot,),
         )
         assert cursor.fetchall() == [
-            ("4548-4", Decimal("6.2"), "%"), ("2345-7", None, None), ("55555-5", None, None)
+            ("4548-4", Decimal("6.2"), "%"),
+            ("2345-7", None, None),
+            ("55555-5", None, None),
         ]
         cursor.execute(
             """
@@ -159,9 +253,19 @@ def test_postgres_publishes_stable_minimized_snapshot(privacy_db):
         )
         columns = {name for (name,) in cursor}
         assert columns == {
-            "snapshot_id", "patient_id", "birth_date", "row_id", "diagnosis_code",
-            "drug_code", "start_date", "has_metformin", "lab_code", "observation_date",
-            "numeric_value", "unit", "privacy_version",
+            "snapshot_id",
+            "patient_id",
+            "birth_date",
+            "row_id",
+            "diagnosis_code",
+            "drug_code",
+            "start_date",
+            "has_metformin",
+            "lab_code",
+            "observation_date",
+            "numeric_value",
+            "unit",
+            "privacy_version",
         }
         cursor.execute(
             """

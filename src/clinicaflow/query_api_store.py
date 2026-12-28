@@ -3,6 +3,7 @@
 import os
 from dataclasses import dataclass, field
 from decimal import Decimal
+from pathlib import Path
 from typing import Self
 from uuid import UUID
 
@@ -25,11 +26,20 @@ class QueryStore:
     def from_environment(cls) -> Self:
         dsn = os.environ.get("CLINICAFLOW_API_DSN", "")
         if not dsn.strip():
-            raise ConfigurationError("Set CLINICAFLOW_API_DSN for the read-only API role.")
+            raise ConfigurationError(
+                "Set CLINICAFLOW_API_DSN for the read-only API role."
+            )
         try:
-            snapshot_id = UUID(os.environ.get("CLINICAFLOW_SNAPSHOT_ID", ""))
-        except ValueError:
-            raise ConfigurationError("Set CLINICAFLOW_SNAPSHOT_ID to a protected snapshot.") from None
+            configured = os.environ.get("CLINICAFLOW_SNAPSHOT_ID", "").strip()
+            if not configured:
+                configured = (
+                    Path("artifacts/snapshot.id").read_text(encoding="ascii").strip()
+                )
+            snapshot_id = UUID(configured)
+        except (OSError, UnicodeError, ValueError):
+            raise ConfigurationError(
+                "Set CLINICAFLOW_SNAPSHOT_ID to a protected snapshot."
+            ) from None
         return cls(dsn, snapshot_id)
 
     def diagnosis(self, code: str) -> int | None:
@@ -57,13 +67,22 @@ class QueryStore:
                 WHERE snapshot_id = %s AND {predicate}
             ) AS matches
             """
-        ).format(table=sql.Identifier("clinicaflow_research", table), predicate=predicate)
+        ).format(
+            table=sql.Identifier("clinicaflow_research", table), predicate=predicate
+        )
         try:
-            with connect_local(self.dsn) as conn, conn.transaction(), conn.cursor() as cursor:
-                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            with (
+                connect_local(self.dsn) as conn,
+                conn.transaction(),
+                conn.cursor() as cursor,
+            ):
+                cursor.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                )
                 cursor.execute("SET LOCAL statement_timeout = '10s'")
                 row = cursor.execute(
-                    "SELECT 1 FROM clinicaflow_research.snapshots WHERE snapshot_id = %s",
+                    "SELECT 1 FROM clinicaflow_research.snapshots "
+                    "WHERE snapshot_id = %s",
                     (self.snapshot_id,),
                 ).fetchone()
                 if row is None:

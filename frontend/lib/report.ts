@@ -47,9 +47,41 @@ export type DashboardReport = {
   };
 };
 
-export async function readReport(): Promise<DashboardReport | null> {
-  const path = process.env.CLINICAFLOW_REPORT_PATH
-    ?? resolve(process.cwd(), "..", "artifacts", "dashboard.json");
+const artifacts = resolve(process.cwd(), "..", "artifacts");
+
+export function readReport() {
+  return readAggregateReport(process.env.CLINICAFLOW_REPORT_PATH ?? resolve(artifacts, "dashboard.json"));
+}
+
+export async function readVerificationComparison() {
+  const [clean, malformed] = await Promise.all([
+    readAggregateReport(resolve(artifacts, "verification-clean.json")),
+    readAggregateReport(resolve(artifacts, "verification-malformed.json")),
+  ]);
+  if (!clean || !malformed) return null;
+
+  function counts(report: DashboardReport) {
+    const ruleCount = (stage: RuleMetric["stage"], rule: string) => report.rules
+      .filter((entry) => entry.stage === stage && entry.rule === rule)
+      .reduce((total, entry) => total + entry.count, 0);
+    return [
+      ruleCount("ingestion", "unknown_patient"),
+      ruleCount("normalization", "unresolved_unit"),
+      ruleCount("normalization", "invalid_date"),
+      report.cohort.at(-1)?.count ?? null,
+    ];
+  }
+  const before = counts(clean);
+  const after = counts(malformed);
+  return [
+    "Unknown patient rows rejected",
+    "Incompatible lab values cleared",
+    "Impossible dates cleared",
+    "Qualifying patients",
+  ].map((label, index) => ({ label, clean: before[index], malformed: after[index] }));
+}
+
+async function readAggregateReport(path: string): Promise<DashboardReport | null> {
   try {
     const report = JSON.parse(await readFile(path, "utf8")) as DashboardReport;
     if (report?.version !== 1 || !Array.isArray(report.files) || !Array.isArray(report.rules)

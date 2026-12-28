@@ -46,12 +46,20 @@ def sources(tmp_path):
             {"PATIENT": "TEST-A", "CODE": "  "},
         ],
         "medications": [
-            {"PATIENT": "TEST-A", "ENCOUNTER": "case-one", "PAYER": "source-payer",
-             "CODE": "860975"},
+            {
+                "PATIENT": "TEST-A",
+                "ENCOUNTER": "case-one",
+                "PAYER": "source-payer",
+                "CODE": "860975",
+            },
         ],
         "observations": [
-            {"PATIENT": "TEST-A", "CODE": "4548-4", "VALUE": "6.5",
-             "DESCRIPTION": "first line\nsecond line"},
+            {
+                "PATIENT": "TEST-A",
+                "CODE": "4548-4",
+                "VALUE": "6.5",
+                "DESCRIPTION": "first line\nsecond line",
+            },
             {"PATIENT": "TEST-A", "CODE": "4548-4", "VALUE": "bad\x00value"},
         ],
     }
@@ -79,9 +87,7 @@ def test_batch_validation_and_lineage(loader, sources, monkeypatch):
         (4, "missing_patient_key"),
     ]
     assert rejects["conditions"] == [(3, "unknown_patient"), (4, "missing_code")]
-    assert rejects["observations"] == [
-        (3, "nul_character"), (4, "invalid_field_count")
-    ]
+    assert rejects["observations"] == [(3, "nul_character"), (4, "invalid_field_count")]
     assert valid["conditions"][0][4] == valid["medications"][0][5] != "case-one"
     assert valid["observations"][0][5] == "first line\nsecond line"
 
@@ -92,11 +98,13 @@ def test_empty_patient_file_classifies_children_as_unknown(loader, sources):
     write_source(sources, patient)
     validator = ingestion.BatchValidator()
     assert list(read_batches(sources, patient)) == []
-    batch, = read_batches(sources, condition)
+    (batch,) = read_batches(sources, condition)
     result = validator.validate(condition, batch)
     assert result.rows == []
     assert result.rejected == [
-        (2, "unknown_patient"), (3, "unknown_patient"), (4, "missing_code"),
+        (2, "unknown_patient"),
+        (3, "unknown_patient"),
+        (4, "missing_code"),
     ]
 
 
@@ -130,12 +138,15 @@ def test_invalid_utf8_keeps_following_records(sources):
     assert [row[0] for row in batch.rows] == [3]
 
 
-@pytest.mark.parametrize("dsn", [
-    "postgresql://192.0.2.1/db",
-    "host=localhost hostaddr=192.0.2.1",
-    "service=unknown",
-    "host=localhost,192.0.2.1",
-])
+@pytest.mark.parametrize(
+    "dsn",
+    [
+        "postgresql://192.0.2.1/db",
+        "host=localhost hostaddr=192.0.2.1",
+        "service=unknown",
+        "host=localhost,192.0.2.1",
+    ],
+)
 def test_ingestion_refuses_nonlocal_connections(dsn):
     pytest.importorskip("psycopg")
     from clinicaflow import storage
@@ -154,7 +165,10 @@ def test_postgres_ingestion_and_failed_run_rollback(loader, sources):
 
     run_id, result = storage.ingest(sources, dsn)
     assert [(row.seen, row.loaded, row.rejected) for row in result] == [
-        (3, 1, 2), (3, 1, 2), (1, 1, 0), (3, 1, 2),
+        (3, 1, 2),
+        (3, 1, 2),
+        (1, 1, 0),
+        (3, 1, 2),
     ]
     retry_id, _ = storage.ingest(sources, dsn)
     assert retry_id != run_id
@@ -193,8 +207,12 @@ def test_postgres_ingestion_and_failed_run_rollback(loader, sources):
         ).fetchone()
         assert failure[1:] == ("observations.csv", 5, "invalid_csv_framing")
         for table in (
-            "patients", "conditions", "medications", "observations",
-            "ingestion_rejections", "ingestion_files",
+            "patients",
+            "conditions",
+            "medications",
+            "observations",
+            "ingestion_rejections",
+            "ingestion_files",
         ):
             from psycopg import sql
 

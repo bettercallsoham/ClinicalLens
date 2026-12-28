@@ -10,3 +10,4 @@
 | [006 · Adversarial verification](README.md#phase-7-adversarial-checks) | Phase 7 | Reuse the pipeline audit tables and record aggregate refusals in a sanitized application log. |
 | [007 · Date shifting and quality comparison](README.md#phase-8-bonus-verification) | Phase 8 | Use a full Gregorian cycle to preserve the age boundary and compare aggregate audit metrics across runs. |
 | [008 · Research dashboard data boundary](README.md#phase-9-research-dashboard) | Phase 9 | Export operator aggregates locally and proxy live queries through the existing restricted API. |
+| [009 · Local submission workflow](README.md#quick-start) | Phase 10 | Reuse the existing pipeline stages, keep the API snapshot pointer local, and package only source and submission material. |

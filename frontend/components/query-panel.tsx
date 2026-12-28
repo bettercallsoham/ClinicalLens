@@ -16,7 +16,7 @@ type Result = {
   message?: string;
 };
 const names = { diagnosis: "Diagnosis", drug: "Drug", lab: "Lab value" };
-const inputClass = "mt-1.5 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20";
+const inputClass = "mt-1.5 min-h-10 w-full rounded-sm border border-data-neutral/50 bg-white px-3 text-sm text-ink outline-none transition focus:border-brand-deep focus:ring-2 focus:ring-brand-deep/20";
 
 export function QueryPanel({ minimum }: { minimum: number }) {
   const [kind, setKind] = useState<Kind>("diagnosis");
@@ -53,7 +53,12 @@ export function QueryPanel({ minimum }: { minimum: number }) {
       } else if (response.ok && typeof data.count === "number") {
         setResult({ kind: "success", count: data.count });
       } else {
-        setResult({ kind: "error", message: data.detail ?? "Could not run the query." });
+        setResult({
+          kind: "error",
+          message: response.status === 503
+            ? "Check that the local Query API is running, then retry."
+            : data.detail ?? "Could not run the query.",
+        });
       }
     } catch {
       if (!controller.signal.aborted) {
@@ -68,18 +73,18 @@ export function QueryPanel({ minimum }: { minimum: number }) {
     <Card id="query" className="scroll-mt-6">
       <CardHeader className="flex items-start justify-between gap-3">
         <div>
-          <CardTitle className="flex items-center gap-2"><FlaskConical size={19} className="text-teal-700" /> Query lab</CardTitle>
-          <p className="mt-1 text-sm text-slate-600">Count distinct patients in the API’s protected snapshot.</p>
+          <CardTitle className="flex items-center gap-2"><FlaskConical size={19} className="text-brand-deep" /> Query lab</CardTitle>
+          <p className="mt-1 text-sm text-data-neutral">Count distinct patients in the API’s protected snapshot.</p>
         </div>
         <Badge className="shrink-0"><LockKeyhole size={12} /> Minimum {minimum}</Badge>
       </CardHeader>
       <CardContent>
-        <div className="mb-5 inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1" aria-label="Query type">
+        <div className="mb-5 inline-flex max-w-full flex-wrap gap-1 border border-hairline bg-clinical-paper p-1" aria-label="Query type">
           {categories.map((category) => (
             <button
               key={category} type="button" aria-pressed={kind === category}
               onClick={() => select(category)}
-              className={cn("rounded-lg px-3 py-2 text-sm font-medium text-slate-600 focus-visible:outline-teal-700", kind === category && "bg-white text-teal-800 shadow-sm")}
+              className={cn("rounded-sm px-3 py-2 text-sm font-medium text-data-neutral focus-visible:outline-brand-deep", kind === category && "bg-brand-deep text-white")}
             >
               {names[category]}
             </button>
@@ -88,30 +93,30 @@ export function QueryPanel({ minimum }: { minimum: number }) {
         <form onSubmit={submit} className="space-y-4">
           <div key={kind} className={cn("grid gap-3", kind === "lab" && "grid-cols-2")}>
             {kind === "diagnosis" && (
-              <label className="text-sm font-semibold text-slate-700">SNOMED code
+              <label className="text-sm font-semibold text-ink">SNOMED code
                 <input name="code" defaultValue="44054006" maxLength={18} required className={inputClass} />
               </label>
             )}
             {kind === "drug" && (
-              <label className="text-sm font-semibold text-slate-700">RxNorm code or metformin
+              <label className="text-sm font-semibold text-ink">RxNorm code or metformin
                 <input name="drug" defaultValue="metformin" maxLength={9} required className={inputClass} />
               </label>
             )}
             {kind === "lab" && <>
-              <label className="text-sm font-semibold text-slate-700">LOINC code
+              <label className="text-sm font-semibold text-ink">LOINC code
                 <input name="code" defaultValue="4548-4" maxLength={9} required className={inputClass} />
               </label>
-              <label className="text-sm font-semibold text-slate-700">Unit
+              <label className="text-sm font-semibold text-ink">Unit
                 <input name="unit" defaultValue="%" maxLength={24} required className={inputClass} />
               </label>
-              <label className="text-sm font-semibold text-slate-700">Comparison
+              <label className="text-sm font-semibold text-ink">Comparison
                 <select name="op" defaultValue="gt" className={inputClass}>
                   <option value="gt">Above</option><option value="gte">At least</option>
                   <option value="lt">Below</option><option value="lte">At most</option>
                   <option value="eq">Exactly</option>
                 </select>
               </label>
-              <label className="text-sm font-semibold text-slate-700">Threshold
+              <label className="text-sm font-semibold text-ink">Threshold
                 <input name="value" inputMode="decimal" defaultValue="5.7" maxLength={20} required className={inputClass} />
               </label>
             </>}
@@ -123,18 +128,18 @@ export function QueryPanel({ minimum }: { minimum: number }) {
         </form>
         <div aria-live="polite" aria-atomic="true">
           {result?.kind === "success" && (
-            <div className="mt-5 flex items-center gap-3 rounded-xl bg-teal-50 p-4 text-teal-900">
+            <div className="mt-5 flex items-center gap-3 border-l-2 border-signal-verified bg-verified-tint p-4 text-ink">
               <ArrowUpRight size={19} /><strong className="text-2xl tabular-nums">{formatNumber(result.count ?? null)}</strong>
               <span className="text-sm">matching patients</span>
             </div>
           )}
           {result?.kind === "suppressed" && (
-            <div className="mt-5 flex items-start gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+            <div className="mt-5 flex items-start gap-3 border-l-2 border-signal-caution bg-caution-tint p-4 text-sm text-caution-ink">
               <LockKeyhole size={16} className="mt-0.5 shrink-0" />
               <div><strong>Count suppressed</strong><p className="mt-0.5">{result.message}</p></div>
             </div>
           )}
-          {result?.kind === "error" && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{result.message}</p>}
+          {result?.kind === "error" && <p className="mt-4 border-l-2 border-signal-caution bg-caution-tint p-3 text-sm text-caution-ink">{result.message}</p>}
         </div>
       </CardContent>
     </Card>

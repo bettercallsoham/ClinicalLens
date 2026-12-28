@@ -31,15 +31,18 @@ class CohortCounts:
             ("Patients in snapshot", _publish_count(self.total_patients)),
             ("Patients with type 2 diabetes", _publish_count(self.type2_diabetes)),
             ("With a dated metformin start", _publish_count(self.dated_metformin)),
-            ("Aged 18 or over at first metformin", _publish_count(
-                self.adult_mar1, self.adult_feb28
-            )),
-            ("With an HbA1c on a later day", _publish_count(
-                self.later_hba1c_mar1, self.later_hba1c_feb28
-            )),
-            ("With later HbA1c strictly above 5.7%", _publish_count(
-                self.qualifying_mar1, self.qualifying_feb28
-            )),
+            (
+                "Aged 18 or over at first metformin",
+                _publish_count(self.adult_mar1, self.adult_feb28),
+            ),
+            (
+                "With an HbA1c on a later day",
+                _publish_count(self.later_hba1c_mar1, self.later_hba1c_feb28),
+            ),
+            (
+                "With later HbA1c strictly above 5.7%",
+                _publish_count(self.qualifying_mar1, self.qualifying_feb28),
+            ),
         )
 
 
@@ -65,6 +68,8 @@ def run_cohort(dsn: str, snapshot_id: UUID) -> CohortCounts:
             query = files("clinicaflow").joinpath("cohort.sql").read_text("utf-8")
             result = cursor.execute(query, {"snapshot": snapshot_id}).fetchone()
     except psycopg.Error:
-        raise StorageError("Could not run the cohort query on the local PostgreSQL snapshot.") from None
+        raise StorageError(
+            "Could not run the cohort query on the local PostgreSQL snapshot."
+        ) from None
 
     return CohortCounts(*result)

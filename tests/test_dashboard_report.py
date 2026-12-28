@@ -6,15 +6,22 @@ from pathlib import Path
 
 import pytest
 
-from clinicaflow.dashboard_report import CHECKS, adversarial_results, build_report, write_report
+from clinicaflow.dashboard_report import (
+    CHECKS,
+    adversarial_results,
+    build_report,
+    write_report,
+)
 from clinicaflow.identity import Identity
 from clinicaflow.sources import SOURCES
 
 
 def junit_report(path: Path) -> Path:
-    content = '<testsuite>' + "".join(f'<testcase name="{case}" />' for case in CHECKS)
-    content += '<testcase name="unrelated"><failure>private test output</failure></testcase>'
-    path.write_text(content + '</testsuite>', encoding="utf-8")
+    content = "<testsuite>" + "".join(f'<testcase name="{case}" />' for case in CHECKS)
+    content += (
+        '<testcase name="unrelated"><failure>private test output</failure></testcase>'
+    )
+    path.write_text(content + "</testsuite>", encoding="utf-8")
     return path
 
 
@@ -52,15 +59,27 @@ def sample_csvs(folder: Path) -> None:
             {"PATIENT": key, "START": "2019-01-01", "CODE": "44054006"}
         )
         records["medications"].append(
-            {"PATIENT": key, "START": "2020-01-01T09:00:00Z", "CODE": "860975",
-             "DESCRIPTION": "Metformin 500 MG Oral Tablet"}
+            {
+                "PATIENT": key,
+                "START": "2020-01-01T09:00:00Z",
+                "CODE": "860975",
+                "DESCRIPTION": "Metformin 500 MG Oral Tablet",
+            }
         )
         records["observations"].append(
-            {"PATIENT": key, "DATE": "2020-02-01T09:00:00Z", "CODE": "4548-4",
-             "VALUE": "6.1" if ordinal < 10 else "5.7", "TYPE": "numeric", "UNITS": "%"}
+            {
+                "PATIENT": key,
+                "DATE": "2020-02-01T09:00:00Z",
+                "CODE": "4548-4",
+                "VALUE": "6.1" if ordinal < 10 else "5.7",
+                "TYPE": "numeric",
+                "UNITS": "%",
+            }
         )
     for source in SOURCES:
-        with (folder / source.filename).open("w", encoding="utf-8", newline="") as output:
+        with (folder / source.filename).open(
+            "w", encoding="utf-8", newline=""
+        ) as output:
             write = csv.DictWriter(output, fieldnames=source.columns)
             write.writeheader()
             write.writerows(records[source.name])

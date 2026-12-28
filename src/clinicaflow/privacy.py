@@ -11,11 +11,43 @@ PRIVACY_VERSION = "1"
 
 # Closed vocabulary: free-text labels and unreviewed units stay in local staging.
 RESEARCH_UNITS = [
-    "%", "/min", "10*3/uL", "10*6/uL", "Cel", "K/uL", "U/L", "[iU]/L",
-    "a", "cm", "fL", "g/L", "g/dL", "kU/L", "kg", "kg/m2", "mL/min",
-    "mL/min/{1.73_m2}", "m[IU]/L", "mg/dL", "mg/g", "mm", "mm[Hg]",
-    "mmol/L", "ng/dl", "ng/mL", "pH", "pg", "pg/mL", "ug/L", "ug/dL",
-    "units", "{#}", "{T-score}", "{count}", "{nominal}", "{score}",
+    "%",
+    "/min",
+    "10*3/uL",
+    "10*6/uL",
+    "Cel",
+    "K/uL",
+    "U/L",
+    "[iU]/L",
+    "a",
+    "cm",
+    "fL",
+    "g/L",
+    "g/dL",
+    "kU/L",
+    "kg",
+    "kg/m2",
+    "mL/min",
+    "mL/min/{1.73_m2}",
+    "m[IU]/L",
+    "mg/dL",
+    "mg/g",
+    "mm",
+    "mm[Hg]",
+    "mmol/L",
+    "ng/dl",
+    "ng/mL",
+    "pH",
+    "pg",
+    "pg/mL",
+    "ug/L",
+    "ug/dL",
+    "units",
+    "{#}",
+    "{T-score}",
+    "{count}",
+    "{nominal}",
+    "{score}",
 ]
 
 INSERT_PATIENTS = """
@@ -80,7 +112,9 @@ def anonymize(dsn: str, normalization_id: UUID) -> UUID:
             with conn.transaction(), conn.cursor() as cursor:
                 return _publish(cursor, normalization_id)
     except psycopg.Error:
-        raise StorageError("Could not publish the protected PostgreSQL snapshot.") from None
+        raise StorageError(
+            "Could not publish the protected PostgreSQL snapshot."
+        ) from None
 
 
 def _publish(cursor: psycopg.Cursor, normalization_id: UUID) -> UUID:
@@ -108,7 +142,8 @@ def _publish(cursor: psycopg.Cursor, normalization_id: UUID) -> UUID:
     ).fetchone()
     if captured is None:
         raise ConfigurationError(
-            "Re-ingest the source with an identity key and scope, then normalize that run."
+            "Re-ingest the source with an identity key and scope, "
+            "then normalize that run."
         )
     missing = cursor.execute(
         """
@@ -121,7 +156,9 @@ def _publish(cursor: psycopg.Cursor, normalization_id: UUID) -> UUID:
         (ingestion_id, normalization_id),
     ).fetchone()
     if missing:
-        raise ConfigurationError("The run does not have a complete patient identity mapping.")
+        raise ConfigurationError(
+            "The run does not have a complete patient identity mapping."
+        )
 
     snapshot_id = uuid4()
     cursor.execute(
@@ -132,7 +169,8 @@ def _publish(cursor: psycopg.Cursor, normalization_id: UUID) -> UUID:
     for statement in (INSERT_PATIENTS, INSERT_CONDITIONS, INSERT_MEDICATIONS):
         cursor.execute(statement, (snapshot_id, ingestion_id, normalization_id))
     cursor.execute(
-        INSERT_OBSERVATIONS, (snapshot_id, ingestion_id, RESEARCH_UNITS, normalization_id)
+        INSERT_OBSERVATIONS,
+        (snapshot_id, ingestion_id, RESEARCH_UNITS, normalization_id),
     )
     cursor.execute(
         "INSERT INTO clinicaflow_private.snapshot_sources "

@@ -23,9 +23,16 @@ export function CohortChart({ stages }: { stages: CohortStage[] }) {
   useEffect(() => {
     if (!container.current) return;
     const host = container.current;
+    const palette = getComputedStyle(host);
+    const ink = palette.getPropertyValue("--ink").trim();
+    const neutral = palette.getPropertyValue("--data-neutral").trim();
+    const brand = palette.getPropertyValue("--brand-deep").trim();
+    const track = palette.getPropertyValue("--clinical-paper").trim();
+    const displayFace = palette.getPropertyValue("--display-face").trim();
     const chart = init(host, undefined, { renderer: "canvas" });
     chart.setOption({
-      animationDuration: 420,
+      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      animationDuration: 360,
       grid: { left: 111, right: 62, top: 8, bottom: 8 },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, renderMode: "richText" },
       xAxis: { type: "value", show: false, max: "dataMax" },
@@ -33,20 +40,20 @@ export function CohortChart({ stages }: { stages: CohortStage[] }) {
         type: "category", inverse: true,
         data: stages.slice(1).map((stage, index) => stageNames[index] ?? stage.label),
         axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: "#334155", fontSize: 12, margin: 10 },
+        axisLabel: { color: neutral, fontSize: 12, margin: 10 },
       },
       series: [{
         type: "bar", barWidth: 15, showBackground: true,
-        backgroundStyle: { color: "#edf2f7", borderRadius: 8 },
+        backgroundStyle: { color: track, borderRadius: 2 },
         label: {
-          show: true, position: "right", color: "#0f172a", fontSize: 12, fontWeight: 600,
+          show: true, position: "right", color: ink, fontFamily: displayFace, fontSize: 14, fontWeight: 600,
           formatter: ({ value }: { value: unknown }) =>
             typeof value === "number" ? formatNumber(value) : "",
         },
-        itemStyle: { borderRadius: 8 },
+        itemStyle: { borderRadius: 2 },
         data: stages.slice(1).map((stage, index) => ({
           value: stage.count,
-          itemStyle: { color: index === stages.length - 2 ? "#0f766e" : "#6086be" },
+          itemStyle: { color: index === stages.length - 2 ? brand : neutral },
         })),
       }],
     });
@@ -56,13 +63,13 @@ export function CohortChart({ stages }: { stages: CohortStage[] }) {
   }, [stages]);
 
   if (included.every((stage) => stage.count === null)) {
-    return <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Cohort counts are withheld.</p>;
+    return <p className="rounded-xl bg-clinical-paper p-4 text-sm text-data-neutral">Cohort counts are withheld.</p>;
   }
   return (
     <div>
       <div ref={container} role="img" aria-label={label} className="h-52 w-full min-w-0 overflow-hidden" />
       {included.some((stage) => stage.count === null) && (
-        <div className="mt-2 text-xs leading-relaxed text-slate-600">
+        <div className="mt-2 text-xs leading-relaxed text-data-neutral">
           {included.filter((stage) => stage.count === null).map((stage) => (
             <div key={stage.label}>{stage.label}: {stage.status === "ambiguous" ? "Birthday convention required" : "Suppressed"}</div>
           ))}

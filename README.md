@@ -2,16 +2,37 @@
 
 ClinicaFlow is a privacy-first clinical data platform for Dumroo Hackathon Problem 3.
 
-## Setup
+## Quick start
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run from the project root:
+Use Python 3.13, [uv](https://docs.astral.sh/uv/getting-started/installation/), Node 20.9 or newer, and local PostgreSQL. Copy `.env.example` to `.env` once. Set the dataset folder, a database-owner connection string, a random 32-byte identity key encoded as 64 hex characters, and a stable dataset scope. The supplied CSVs stay local and must be provided separately from the submission archive.
 
-```sh
-uv sync
-uv run clinicaflow --data-dir "path/to/dataset"
+From the repository root, run the complete pipeline with the dataset path configured in `.env`:
+
+```powershell
+uv run --locked --group ingestion --env-file .env python -m clinicaflow.pipeline
 ```
 
-The folder must contain `patients.csv`, `conditions.csv`, `medications.csv`, and `observations.csv`. The default command checks the filenames and exits with status 2 for configuration or file errors. The CLI accepts `--data-dir` and `--log-level`, which override `CLINICAFLOW_DATA_DIR` and `CLINICAFLOW_LOG_LEVEL`.
+Add `--data-dir PATH` to override the dataset location. Add `--verify-shift` to replay both versions and `--junit artifacts/adversarial.xml` to include actual adversarial results. The pipeline writes `artifacts/dashboard.json` and selects its snapshot via `artifacts/snapshot.id`.
+
+Provision the separate read-only API role using the grants below and set `CLINICAFLOW_API_DSN` in `.env`. Start the API from the repository root:
+
+```powershell
+uv run --locked --group api --env-file .env python -m clinicaflow.api
+```
+
+In another terminal, start the dashboard and open `http://127.0.0.1:3000`:
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+### Short demo
+
+Prepare the report ahead of time with `--verify-shift` and the adversarial JUnit result. Show the reconciled source files and the **66** qualifying patients, then compare the date-shift result. Run a diagnosis, drug, or lab query and use the adversarial checks to show uniform suppression and sanitized validation.
+
+See [DESIGN.md](DESIGN.md) for the one-page design and limits, and [AI_USAGE.md](AI_USAGE.md) for AI-assisted work and checks.
 
 ## Ingest into local PostgreSQL
 
@@ -60,7 +81,7 @@ The command prints distinct-patient counts for each cohort stage. Counts below 1
 
 ## Phase 6 aggregate Query API
 
-Set `CLINICAFLOW_SNAPSHOT_ID` to a protected snapshot and `CLINICAFLOW_API_DSN` to a separate local PostgreSQL read-only role. Install the API dependencies and start the loopback server with request access logging disabled.
+The API reads the pipeline snapshot by default. Set `CLINICAFLOW_SNAPSHOT_ID` to override it. Set `CLINICAFLOW_API_DSN` to a separate local PostgreSQL read-only role. Install the API dependencies and start the loopback server with request access logging disabled.
 
 ```sh
 uv sync --group api

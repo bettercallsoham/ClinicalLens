@@ -41,7 +41,7 @@ Phase 1 uses Python 3.13 and a uv-managed package. The ingestion dependency grou
 - The CLI passed the supplied-folder check and eight subprocess checks with temporary inputs. The subprocess checks covered configuration precedence, spaces in paths, missing inputs, and privacy-safe errors.
 - Git ignore verification passed for nine excluded paths and four included paths.
 - Built and inspected the wheel and source distribution with Hatchling. Both matched the source allowlist, and the wheel's CLI entry point passed the supplied-folder check.
-- uv and Ruff downloads timed out in this environment. The uv lockfile, sync verification, and Ruff checks are pending.
+- The initial uv and Ruff downloads timed out. Phase 10 closed this verification gap.
 
 ## Phase 2 ingestion and audit trail
 
@@ -111,10 +111,24 @@ Phase 1 uses Python 3.13 and a uv-managed package. The ingestion dependency grou
 - Reprocessed both versions of the supplied fixture and exported the ignored local report at artifacts/dashboard.json. The production page rendered 66 qualifying patients, 1,891,032 input records, four passing adversarial outcomes, and 35 matched quality metrics.
 - Setup and demo instructions are in the root README.
 
-## Pending work
+## Phase 10 final verification and submission
+
+- Added the one-command local pipeline and snapshot selection for the API. The pipeline exports its aggregate dashboard report and can verify a date-shift replay.
+- Added the root quick start, demo sequence, one-page design with limitations, and AI usage log. Generated and verified the Python lockfile alongside the existing frontend lockfile.
+- Extracted a source-only archive into a fresh temporary workspace. Installed both lockfiles, passed Ruff lint and formatting, and passed all 75 backend tests against disposable PostgreSQL.
+- Verified the one-command pipeline and date-shift replay from that checkout. The production Next.js build, live released count, and uniform suppression passed over loopback. The supplied dataset result remains 66 before and after shifting, with all 35 quality metrics matched.
+- Packaged source and submission material at artifacts/clinicaflow-submission.zip. The archive excludes datasets, credentials, local databases, generated reports, and installed dependencies.
+
+## Dashboard verification follow-up
+
+- Applied the design in `verify.md` and added a side-by-side comparison of clean and malformed synthetic fixtures. The unknown patient rejection, incompatible lab value, and impossible date each increased from 0 to 1. The fixture cohort stayed at 10.
+- Restored the loopback FastAPI process. The dashboard proxy returned 382 for the diabetes diagnosis and HTTP 403 for a zero-match query.
+- Verified all 75 backend tests, the frontend production build and type check, and desktop and mobile dashboard behavior in Chrome. Replayed the shifted dataset against the original snapshot. The cohort stayed at 66 and all 35 quality metrics matched.
+
+## Follow-up outside the local submission
 
 - Profile peak memory before changing batch defaults. Full-fixture ingestion and both replay pipelines were verified in Phase 8.
-- Phase 10 final verification and submission is pending Phase 9 review.
-- Containerization and deployment preparation remain pending.
+- Competition upload and hosted deployment remain pending.
+- The verified release uses local PostgreSQL, FastAPI, and Next.js.
 
 The plan uses **ClinicaFlow**, the project name specified in the body of `PRD.md`. Its heading uses **ClinicalLens**.

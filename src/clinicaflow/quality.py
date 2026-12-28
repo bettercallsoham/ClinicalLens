@@ -61,7 +61,8 @@ def generic_drug(description: str | None) -> tuple[str, ...] | None:
     label = re.sub(r"\s*\[[^]]+\]", "", PACKAGE.sub("", label)).strip()
     brand = next(
         (
-            name for name in sorted(BRANDS, key=len, reverse=True)
+            name
+            for name in sorted(BRANDS, key=len, reverse=True)
             if label == name or label.startswith(name + " ")
         ),
         None,
@@ -158,7 +159,12 @@ class Rules:
         return None
 
     def lab(
-        self, code: str | None, kind: str, raw: str, raw_unit: str, inferred_unit: str | None
+        self,
+        code: str | None,
+        kind: str,
+        raw: str,
+        raw_unit: str,
+        inferred_unit: str | None,
     ) -> tuple[Decimal | None, str | None, str | None]:
         unit = self.text("unit", raw_unit)
         if kind == "text" and code != "4548-4":

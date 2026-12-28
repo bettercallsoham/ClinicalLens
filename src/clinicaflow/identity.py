@@ -22,7 +22,9 @@ class Identity:
         if not key and not scope:
             return None
         if not key or not KEY_FORMAT.fullmatch(key):
-            raise ConfigurationError("CLINICAFLOW_IDENTITY_KEY must contain 64 hex characters.")
+            raise ConfigurationError(
+                "CLINICAFLOW_IDENTITY_KEY must contain 64 hex characters."
+            )
         if not scope or not SCOPE_FORMAT.fullmatch(scope):
             raise ConfigurationError(
                 "Set CLINICAFLOW_IDENTITY_SCOPE to a stable label using letters, "

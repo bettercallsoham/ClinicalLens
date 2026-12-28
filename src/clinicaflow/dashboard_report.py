@@ -13,16 +13,20 @@ from clinicaflow.config import ConfigurationError
 
 CHECKS = {
     "test_malformed_lab_has_safe_effect_and_audit[wrong-hba1c-unit]": (
-        "Wrong HbA1c unit", "Incompatible numeric value cleared",
+        "Wrong HbA1c unit",
+        "Incompatible numeric value cleared",
     ),
     "test_malformed_lab_has_safe_effect_and_audit[impossible-date]": (
-        "Impossible observation date", "Invalid date excluded from temporal analysis",
+        "Impossible observation date",
+        "Invalid date excluded from temporal analysis",
     ),
     "test_normalization_defense_rejects_orphan_and_audits": (
-        "Unknown patient reference", "Orphan rejected and audited",
+        "Unknown patient reference",
+        "Orphan rejected and audited",
     ),
     "test_single_patient_lab_query_is_refused_and_audited": (
-        "Single-patient query", "Returned HTTP 403 and a sanitized refusal event",
+        "Single-patient query",
+        "Returned HTTP 403 and a sanitized refusal event",
     ),
 }
 PRIORITY = {"not_run": 0, "passed": 1, "skipped": 2, "failed": 3}
@@ -61,7 +65,9 @@ def adversarial_results(junit: Path | None) -> list[dict]:
         try:
             suite = ElementTree.parse(junit)
         except (OSError, ElementTree.ParseError):
-            raise ConfigurationError("Could not read the adversarial test results.") from None
+            raise ConfigurationError(
+                "Could not read the adversarial test results."
+            ) from None
         for case in suite.iter("testcase"):
             name = case.get("name")
             if name not in CHECKS:
@@ -93,8 +99,13 @@ def _metrics(dsn: str, snapshot: UUID) -> tuple[tuple, list[dict], list[dict]]:
                 raise ConfigurationError("The protected snapshot is unavailable.")
             normal_id, ingest_id, _, _ = run
             files = [
-                dict(zip(("file", "seen", "loaded", "rejected", "kept", "excluded"), row,
-                         strict=True))
+                dict(
+                    zip(
+                        ("file", "seen", "loaded", "rejected", "kept", "excluded"),
+                        row,
+                        strict=True,
+                    )
+                )
                 for row in cur.execute(FILES_SQL, (ingest_id, normal_id))
             ]
             rules = [
@@ -103,7 +114,9 @@ def _metrics(dsn: str, snapshot: UUID) -> tuple[tuple, list[dict], list[dict]]:
             ]
             return run, files, rules
     except psycopg.Error:
-        raise StorageError("Could not read dashboard metrics from local PostgreSQL.") from None
+        raise StorageError(
+            "Could not read dashboard metrics from local PostgreSQL."
+        ) from None
 
 
 def _count(value: str) -> dict:
@@ -123,11 +136,15 @@ def build_report(
     from clinicaflow.sources import SOURCES
 
     if shifted == snapshot:
-        raise ConfigurationError("Date-shift verification requires two distinct snapshots.")
+        raise ConfigurationError(
+            "Date-shift verification requires two distinct snapshots."
+        )
     run, files, rules = _metrics(dsn, snapshot)
     normal_id, _, rule_version, privacy_version = run
     before_counts = run_cohort(dsn, snapshot)
-    cohort = [{"label": label, **_count(value)} for label, value in before_counts.report()]
+    cohort = [
+        {"label": label, **_count(value)} for label, value in before_counts.report()
+    ]
     comparison = None
     if shifted is not None:
         other, _, _ = _metrics(dsn, shifted)
@@ -177,7 +194,9 @@ def write_report(report: dict, output: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = ArgumentParser(prog="python -m clinicaflow.dashboard_report", allow_abbrev=False)
+    parser = ArgumentParser(
+        prog="python -m clinicaflow.dashboard_report", allow_abbrev=False
+    )
     parser.add_argument("snapshot", type=UUID)
     parser.add_argument("--shifted-snapshot", type=UUID)
     parser.add_argument("--junit", type=Path)

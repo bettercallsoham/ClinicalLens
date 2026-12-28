@@ -21,19 +21,36 @@ def bonus_source(tmp_path):
     root = tmp_path / "source"
     root.mkdir()
     cases = {
-        "patients": [{"Id": SYNTHETIC, "BIRTHDATE": "2004-02-29", "DEATHDATE": "2050-03-02"}],
+        "patients": [
+            {"Id": SYNTHETIC, "BIRTHDATE": "2004-02-29", "DEATHDATE": "2050-03-02"}
+        ],
         "conditions": [
-            {"PATIENT": SYNTHETIC, "START": "2020-01-02", "STOP": "2020-01-03",
-             "CODE": "44054006", "DESCRIPTION": "Diabetes"},
+            {
+                "PATIENT": SYNTHETIC,
+                "START": "2020-01-02",
+                "STOP": "2020-01-03",
+                "CODE": "44054006",
+                "DESCRIPTION": "Diabetes",
+            },
         ],
         "medications": [
-            {"PATIENT": SYNTHETIC, "START": "2022-02-28T23:45:00-05:00",
-             "STOP": "2022-03-02T08:00:00Z", "CODE": "860975",
-             "DESCRIPTION": "Metformin 500 MG Oral Tablet"},
+            {
+                "PATIENT": SYNTHETIC,
+                "START": "2022-02-28T23:45:00-05:00",
+                "STOP": "2022-03-02T08:00:00Z",
+                "CODE": "860975",
+                "DESCRIPTION": "Metformin 500 MG Oral Tablet",
+            },
         ],
         "observations": [
-            {"PATIENT": SYNTHETIC, "DATE": "2022-03-01T02:01:00Z", "CODE": "4548-4",
-             "TYPE": "numeric", "VALUE": "6.2", "UNITS": "%"},
+            {
+                "PATIENT": SYNTHETIC,
+                "DATE": "2022-03-01T02:01:00Z",
+                "CODE": "4548-4",
+                "TYPE": "numeric",
+                "VALUE": "6.2",
+                "UNITS": "%",
+            },
             {"PATIENT": SYNTHETIC, "DATE": "2022-02-30", "CODE": "4548-4"},
             {"PATIENT": "unknown", "DATE": "2022-03-01", "CODE": "4548-4"},
         ],
@@ -58,7 +75,10 @@ def test_shift_is_reproducible_and_preserves_written_dates(bonus_source, tmp_pat
     assert shift_dataset(bonus_source, second, "reproducible") == result
     assert result.patients == 1
     assert dict(result.shifted_cells) == {
-        "patients.csv": 2, "conditions.csv": 2, "medications.csv": 2, "observations.csv": 1,
+        "patients.csv": 2,
+        "conditions.csv": 2,
+        "medications.csv": 2,
+        "observations.csv": 1,
     }
     differences = set()
     for source in SOURCES:
@@ -74,7 +94,9 @@ def test_shift_is_reproducible_and_preserves_written_dates(bonus_source, tmp_pat
             for field in old:
                 if field in DATE_COLUMNS[source.name]:
                     assert old[field][4:] == new[field][4:]
-                    span = date.fromisoformat(new[field][:10]) - date.fromisoformat(old[field][:10])
+                    span = date.fromisoformat(new[field][:10]) - date.fromisoformat(
+                        old[field][:10]
+                    )
                     differences.add(span.days)
                 else:
                     assert old[field] == new[field]
@@ -96,7 +118,9 @@ def test_shift_refuses_existing_or_nested_output(bonus_source, tmp_path):
 def bonus_db():
     dsn = os.getenv("CLINICAFLOW_TEST_DSN")
     if not dsn:
-        pytest.skip("Set CLINICAFLOW_TEST_DSN to a disposable local PostgreSQL database")
+        pytest.skip(
+            "Set CLINICAFLOW_TEST_DSN to a disposable local PostgreSQL database"
+        )
     pytest.importorskip("psycopg")
     return dsn
 
@@ -115,7 +139,8 @@ def test_quality_diff_counts_rules_and_zero_fills_absent_metrics(bonus_db):
             [(ingest1,), (ingest2,)],
         )
         cursor.executemany(
-            "INSERT INTO clinicaflow.ingestion_files VALUES (%s, 'observations.csv', 2, %s, %s)",
+            "INSERT INTO clinicaflow.ingestion_files "
+            "VALUES (%s, 'observations.csv', 2, %s, %s)",
             [(ingest1, 1, 1), (ingest2, 2, 0)],
         )
         cursor.execute(

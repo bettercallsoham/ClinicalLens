@@ -12,7 +12,8 @@ WITH selected AS (
     SELECT normalization_id, ingestion_run_id
     FROM clinicaflow.normalization_runs WHERE normalization_id = ANY(%s)
 )
-SELECT selected.normalization_id, file.source_file, 'ingestion', metric.name, metric.total
+SELECT selected.normalization_id, file.source_file, 'ingestion',
+       metric.name, metric.total
 FROM selected JOIN clinicaflow.ingestion_files AS file
   ON file.run_id = selected.ingestion_run_id
 CROSS JOIN LATERAL (
@@ -26,7 +27,8 @@ FROM selected JOIN clinicaflow.ingestion_rejections AS rejection
   ON rejection.run_id = selected.ingestion_run_id
 GROUP BY selected.normalization_id, rejection.source_file, rejection.reason
 UNION ALL
-SELECT file.normalization_id, file.source_file, 'normalization', metric.name, metric.total
+SELECT file.normalization_id, file.source_file, 'normalization',
+       metric.name, metric.total
 FROM selected JOIN clinicaflow.normalization_files AS file USING (normalization_id)
 CROSS JOIN LATERAL (
     VALUES ('rows_seen', file.rows_seen), ('rows_kept', file.rows_kept),
@@ -35,7 +37,8 @@ CROSS JOIN LATERAL (
 UNION ALL
 SELECT rules.normalization_id, rules.source_file, 'normalization_rule',
        rules.rule, rules.rows_affected
-FROM selected JOIN clinicaflow.normalization_rule_counts AS rules USING (normalization_id)
+FROM selected
+JOIN clinicaflow.normalization_rule_counts AS rules USING (normalization_id)
 """
 
 
@@ -63,15 +66,22 @@ def compare_runs(
     try:
         with connect_local(dsn) as conn, conn.transaction(), conn.cursor() as cursor:
             cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            versions = dict(cursor.execute(
-                "SELECT normalization_id, rule_version FROM clinicaflow.normalization_runs "
-                "WHERE normalization_id = ANY(%s)",
-                (run_ids,),
-            ).fetchall())
+            versions = dict(
+                cursor.execute(
+                    "SELECT normalization_id, rule_version "
+                    "FROM clinicaflow.normalization_runs "
+                    "WHERE normalization_id = ANY(%s)",
+                    (run_ids,),
+                ).fetchall()
+            )
             if baseline not in versions or candidate not in versions:
-                raise ConfigurationError("A requested normalization run does not exist.")
+                raise ConfigurationError(
+                    "A requested normalization run does not exist."
+                )
             metrics = {run_id: {} for run_id in run_ids}
-            for run_id, source, stage, metric, total in cursor.execute(METRICS_SQL, (run_ids,)):
+            for run_id, source, stage, metric, total in cursor.execute(
+                METRICS_SQL, (run_ids,)
+            ):
                 metrics[run_id][source, stage, metric] = total
     except psycopg.Error:
         raise StorageError("Could not compare local PostgreSQL quality runs.") from None
@@ -85,7 +95,9 @@ def compare_runs(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = ArgumentParser(prog="python -m clinicaflow.quality_diff", allow_abbrev=False)
+    parser = ArgumentParser(
+        prog="python -m clinicaflow.quality_diff", allow_abbrev=False
+    )
     parser.add_argument("baseline", metavar="BASELINE_NORMALIZATION_ID", type=UUID)
     parser.add_argument("candidate", metavar="CANDIDATE_NORMALIZATION_ID", type=UUID)
     parser.add_argument("--changes-only", action="store_true")
