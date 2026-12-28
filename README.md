@@ -1,194 +1,108 @@
 # ClinicalLens
 
-ClinicalLens is a privacy-first clinical data platform for Dumroo Hackathon Problem 3.
+Privacy-first clinical data platform for **Dumroo Hackathon 2026 — Problem 3**. Converts raw patient CSVs into a normalized, pseudonymized PostgreSQL snapshot served through a suppressed aggregate Query API (`k ≥ 10`) and research dashboard.
+
+- **Live dashboard:** https://clinicallens-gold.vercel.app/
+- **Live Query API:** https://clinical-lens-delta.vercel.app/
+
+## Research Result
+
+> *How many patients aged 18 or over when they started metformin, with type 2 diabetes, had at least one HbA1c above 5.7% after their first metformin date?*
+
+| Stage | Distinct patients |
+| --- | ---: |
+| Patients in snapshot | 3,539 |
+| Type 2 diabetes (SNOMED `44054006`) | 382 |
+| Dated metformin start (RxNorm `860975`) | 215 |
+| Aged 18+ at first metformin date | 215 |
+| Later HbA1c measurement (LOINC `4548-4`) | 206 |
+| **Later HbA1c strictly above 5.7%** | **66** |
+
+Verified invariant under ±400 Gregorian-year date shifting (**66** before / **66** after, **35/35** quality metrics matched) and both leap-day birthday conventions.
+
+## Architecture
+
+![ClinicalLens Architecture](architecture.png)
 
 ## Quick start
 
-Use Python 3.13, [uv](https://docs.astral.sh/uv/getting-started/installation/), Node 20.9 or newer, and local PostgreSQL. Copy `.env.example` to `.env` once. Set the dataset folder, a database-owner connection string, a random 32-byte identity key encoded as 64 hex characters, and a stable dataset scope. The supplied CSVs stay local and must be provided separately from the submission archive.
-
-From the repository root, run the complete pipeline with the dataset path configured in `.env`:
+Requires Python 3.13, [uv](https://docs.astral.sh/uv/getting-started/installation/), Node 20.9+, and local PostgreSQL. Copy `.env.example` to `.env` and set `CLINICAFLOW_DATA_DIR`, `CLINICAFLOW_DSN`, `CLINICAFLOW_IDENTITY_KEY` (64 hex chars), `CLINICAFLOW_IDENTITY_SCOPE`, and `CLINICAFLOW_API_DSN`.
 
 ```powershell
-uv run --locked --group ingestion --env-file .env python -m clinicaflow.pipeline
-```
+# 1. Run the full pipeline (ingest → normalize → anonymize → cohort → dashboard report)
+uv run --locked --group ingestion --env-file .env python -m clinicaflow.pipeline --verify-shift --junit artifacts/adversarial.xml
 
-Add `--data-dir PATH` to override the dataset location. Add `--verify-shift` to replay both versions and `--junit artifacts/adversarial.xml` to include actual adversarial results. The pipeline writes `artifacts/dashboard.json` and selects its snapshot via `artifacts/snapshot.id`.
-
-Provision the separate read-only API role using the grants below and set `CLINICAFLOW_API_DSN` in `.env`. Start the API from the repository root:
-
-```powershell
+# 2. Start the aggregate Query API (http://127.0.0.1:8000)
 uv run --locked --group api --env-file .env python -m clinicaflow.api
-```
 
-In another terminal, start the dashboard and open `http://127.0.0.1:3000`:
-
-```powershell
+# 3. Start the Next.js dashboard (http://127.0.0.1:3000)
 cd frontend
 npm.cmd ci
 npm.cmd run dev
 ```
 
-### Short demo
+Individual pipeline stages are also available via `clinicaflow --ingest --data-dir PATH`, `--normalize RUN_ID`, `--anonymize NORM_RUN_ID`, and `--cohort SNAPSHOT_ID`.
 
-Prepare the report ahead of time with `--verify-shift` and the adversarial JUnit result. Show the reconciled source files and the **66** qualifying patients, then compare the date-shift result. Run a diagnosis, drug, or lab query and use the adversarial checks to show uniform suppression and sanitized validation.
+## Query API
 
-See [DESIGN.md](DESIGN.md) for the one-page design and limits, and [AI_USAGE.md](AI_USAGE.md) for AI-assisted work and checks.
-
-## Ingest into local PostgreSQL
-
-Create a dedicated database on a local PostgreSQL server and use a role that can create the `clinicaflow` schema in it. Copy `.env.example` to `.env`, then set `CLINICAFLOW_DSN` to a DSN for that database. Use local credential storage or keep the credentials in the ignored `.env` file.
-
-```sh
-uv sync --group ingestion
-uv run --group ingestion --env-file .env clinicaflow --ingest --data-dir "path/to/dataset"
-```
-
-The command prints counts per file and a run ID. Use `clinicaflow.ingestion_runs`, `clinicaflow.ingestion_files`, and `clinicaflow.ingestion_rejections` for local review. Lineage uses a CSV **record number** with the header at record 1. Quoted newlines stay within the same record. Each committed file balances rows seen against rows loaded and rejected. A header error or unreadable CSV framing rolls back all rows in that run and retains a sanitized failure entry. A subsequent ingest creates a new run.
-
-Phase 2 stores a projection for downstream processing. Source patient identifiers, names, addresses, and other direct patient attributes stay out of PostgreSQL. The database retains clinical text and dates for later phases, so keep it local and restrict access to the ingestion operator. Stable research pseudonyms and normalization are scheduled for later phases.
-
-## Normalize an ingestion run
-
-Use the run ID printed by the ingestion command.
-
-```sh
-uv run --group ingestion --env-file .env clinicaflow --normalize RUN_ID
-```
-
-The command prints per-file and per-rule counts. The `clinicaflow.normalization_files`, `clinicaflow.normalization_rule_counts`, and `clinicaflow.normalization_audit` tables provide reconciliation, aggregate impacts, and local row lineage. The same source run and rule version reuse the committed result. See [Phase 3 notes](PROJECT_STATUS.md#phase-3-normalization-and-quality) for the rules and their limits.
-
-## Publish a protected snapshot
-
-Before ingesting, set `CLINICAFLOW_IDENTITY_KEY` to a randomly generated 32-byte key encoded as 64 hex characters. Set `CLINICAFLOW_IDENTITY_SCOPE` to a stable label for the dataset. Keep the key in a secret manager or the ignored local `.env`. Use the same key and scope for repeat loads of the same dataset.
-
-Run ingestion and normalization, then use the normalization run ID.
-
-```sh
-uv run --group ingestion --env-file .env clinicaflow --anonymize NORMALIZATION_RUN_ID
-```
-
-The command prints a snapshot ID and reuses the published snapshot when repeated. Runs ingested without an identity key and scope require re-ingestion before publication. Keep the database local and restrict snapshot access to authorized application operators. See [Phase 4 notes](PROJECT_STATUS.md#phase-4-privacy-and-protected-snapshots).
-
-## Run the research cohort
-
-Use the snapshot ID from `--anonymize`.
-
-```sh
-uv run --group ingestion --env-file .env clinicaflow --cohort SNAPSHOT_ID
-```
-
-The command prints distinct-patient counts for each cohort stage. Counts below 10 are suppressed. See [Phase 5 notes](PROJECT_STATUS.md#phase-5-research-cohort) for the exact rules and handling of leap-day birthdays.
-
-## Phase 6 aggregate Query API
-
-The API reads the pipeline snapshot by default. Set `CLINICAFLOW_SNAPSHOT_ID` to override it. Set `CLINICAFLOW_API_DSN` to a separate local PostgreSQL read-only role. Install the API dependencies and start the loopback server with request access logging disabled.
-
-```sh
-uv sync --group api
-uv run --group api --env-file .env python -m clinicaflow.api
-```
-
-Grant the pre-existing API role schema usage and only the columns required for counts.
+Connects via a separate read-only role (`clinicaflow_api`) with column-level `SELECT` grants only:
 
 ```sql
 GRANT USAGE ON SCHEMA clinicaflow_research TO clinicaflow_api;
 GRANT SELECT (snapshot_id) ON clinicaflow_research.snapshots TO clinicaflow_api;
-GRANT SELECT (snapshot_id, patient_id, diagnosis_code)
-    ON clinicaflow_research.conditions TO clinicaflow_api;
-GRANT SELECT (snapshot_id, patient_id, drug_code, has_metformin)
-    ON clinicaflow_research.medications TO clinicaflow_api;
-GRANT SELECT (snapshot_id, patient_id, lab_code, unit, numeric_value)
-    ON clinicaflow_research.observations TO clinicaflow_api;
+GRANT SELECT (snapshot_id, patient_id, diagnosis_code) ON clinicaflow_research.conditions TO clinicaflow_api;
+GRANT SELECT (snapshot_id, patient_id, drug_code, has_metformin) ON clinicaflow_research.medications TO clinicaflow_api;
+GRANT SELECT (snapshot_id, patient_id, lab_code, unit, numeric_value) ON clinicaflow_research.observations TO clinicaflow_api;
 ```
 
-| Request | Counts distinct patients with |
+| Endpoint | Counts distinct patients with |
 | --- | --- |
-| `GET /counts/diagnosis?code=44054006` | The specified SNOMED diagnosis code |
-| `GET /counts/drug?drug=860975` | The specified RxNorm code. Use `drug=metformin` for the ingredient across formulations. |
-| `GET /counts/lab?code=4548-4&unit=%25&op=gt&value=5.7` | At least one matching numeric lab in the specified unit. Operators are `gt`, `gte`, `lt`, `lte`, and `eq`. |
+| `GET /counts/diagnosis?code=44054006` | SNOMED diagnosis code (`382`) |
+| `GET /counts/drug?drug=metformin` | Metformin ingredient or RxNorm code `860975` (`215`) |
+| `GET /counts/lab?code=4548-4&unit=%25&op=gt&value=5.7` | Numeric lab in approved unit (`gt`, `gte`, `lt`, `lte`, `eq`) |
 
-A released response contains only `count`. Every count from zero through nine uses the same HTTP 403 response. Invalid parameters receive HTTP 422 without echoing request values. Requests query one configured snapshot in read-only transactions and responses instruct clients and intermediaries to avoid caching.
+- Counts **0–9** return a uniform `HTTP 403` (`{"detail":"Count suppressed."}`).
+- Invalid parameters return a sanitized `HTTP 422` without echoing input.
+- Every query runs in a `REPEATABLE READ READ ONLY` transaction with `Cache-Control: no-store`.
+- **Differencing limit:** Repeated overlapping threshold queries (e.g., counts of `16` and `15`) can still infer an individual. Production hardening would add fixed query templates, authenticated query budgets, and overlap review policies.
 
-### Differencing limits
+## Verification
 
-The minimum count limits direct disclosure. Two permitted lab thresholds can still yield counts of 16 and 15 and reveal that one patient falls between those thresholds. Repeating related queries across thresholds or snapshots can compound that inference. A broader deployment could use fixed query templates and thresholds, authenticated query budgets, and a reviewed policy for overlapping releases. The current implementation is a local synthetic-data API with a fixed snapshot.
-
-## Phase 7 adversarial checks
-
-Set `CLINICAFLOW_TEST_DSN` to a disposable local PostgreSQL database. The live HTTP tests use a temporary least-privilege role, which requires `CREATEROLE` in the test database.
-
-```sh
+```powershell
+# Adversarial suite (requires CLINICAFLOW_TEST_DSN pointing to a disposable local DB)
 uv run --group ingestion --group api pytest -m adversarial -vv
-```
 
-| Deliberate input | Validation and response | Sanitized audit |
-| --- | --- | --- |
-| HbA1c `6.8` with `mmol/mol` | LOINC `4548-4` requires `%`. The normalized numeric reading is cleared and cannot satisfy the cohort. | `observations.csv`, record 2, `unit`, `unresolved_unit` |
-| HbA1c dated `2021-02-30` | Calendar parsing clears the observation date. The reading cannot qualify as a later test. | `observations.csv`, record 2, `observation_date`, `invalid_date` |
-| Condition referring to a missing patient | Ingestion rejects orphans. The normalization safeguard independently excludes a staged orphan in its regression fixture. | `conditions.csv`, record 3, `unknown_patient` |
-| A lab-equality query matching one synthetic patient | The live API returns HTTP 403 with the same refusal as every below-threshold count. | `aggregate_refused kind=lab reason=minimum_count` |
-
-The API runner emits the refusal event on stderr. Its audit contains the query category and a fixed reason. The tests also check that identifiers, filters, and the withheld count stay out of the response and the event.
-
-## Phase 8 bonus verification
-
-### Calendar date shifting
-
-Use the date-shift utility to create a separate local copy of the four CSVs. Set the same database and identity settings used for publication when running with `--verify`.
-
-```sh
+# Date-shift invariance (±400 Gregorian years / 146,097 days)
 uv run --group ingestion --env-file .env python -m clinicaflow.date_shift --data-dir references/coherent-clinical-data-csv --output-dir shifted-data --seed demo --verify
+
+# Quality comparison between two normalization runs
+uv run --group postgres --env-file .env python -m clinicaflow.quality_diff BASELINE_ID CANDIDATE_ID --changes-only
 ```
 
-Each patient receives a reproducible signed offset of 400 Gregorian years, or 146,097 days. The leap-year pattern repeats over this cycle, so month and day, intervals, and the 18th-birthday comparison under either leap-day convention are preserved. Arbitrary short day offsets can change the birthday decision. The direction can look unrealistic in the calendar, so this copy is for invariance testing. Missing or malformed dates and rows without a known patient keep their source contents. The shifted CSVs still contain original identifiers and belong in private local storage.
+| Adversarial input | System response | Sanitized audit |
+| --- | --- | --- |
+| HbA1c `6.8` in `mmol/mol` | Numeric reading cleared | `observations.csv`, record 2, `unresolved_unit` |
+| HbA1c dated `2021-02-30` | Date cleared from temporal checks | `observations.csv`, record 2, `invalid_date` |
+| Condition for missing patient | Orphan rejected | `conditions.csv`, record 3, `unknown_patient` |
+| Single-patient lab query | Uniform `HTTP 403` refusal | `aggregate_refused kind=lab reason=minimum_count` |
 
-`--verify` runs ingestion, normalization, publication, and the cohort on both folders and checks every aggregate under both leap-day conventions. A mismatch exits with failure. Omitting `--verify` generates the shifted files without a database.
+## Hosted deployment (Vercel + Neon)
 
-### Aggregate quality comparison
+Two Vercel projects backed by Neon PostgreSQL (`clinicaflow_research`, snapshot `0156dc50-86d5-4508-b499-66c61f42bb12`, **291 MB**). Raw CSVs are excluded from Git (`observations.csv` is 233 MB). Decision 011 in [decision-log.md](decision-log.md) documents the override from the earlier synthetic demo.
 
-Use two normalization run IDs to compare per-file reconciliation and affected-row counts. This helps identify when a change in inputs or rules shifts the research result.
+| Project | Root Directory | Required Env Vars |
+| --- | --- | --- |
+| **Query API** (FastAPI `app:app`) | `.` | `CLINICAFLOW_HOSTED_DEMO=1`, `CLINICAFLOW_SNAPSHOT_ID=0156dc50-86d5-4508-b499-66c61f42bb12`, `CLINICAFLOW_API_DSN` (read-only `clinicaflow_api`, `sslmode=require`) |
+| **Dashboard** (Next.js) | `frontend` | `CLINICAFLOW_QUERY_ORIGIN=https://<api-project>.vercel.app` |
 
-```sh
-uv run --group postgres --env-file .env python -m clinicaflow.quality_diff BASELINE_NORMALIZATION_ID CANDIDATE_NORMALIZATION_ID --changes-only
-```
+`frontend/next.config.ts` traces only the aggregate `frontend/demo/dashboard.json` into the server bundle.
 
-The local report includes both rule versions, counts and signed changes by stage, file, and rule. A rule absent from one run contributes zero affected rows for that run. Counts come from the existing audit records and the report contains aggregate metrics only.
+## Checks & Documentation
 
-## Phase 9 research dashboard
-
-Publish a protected snapshot with `--anonymize`. Use that snapshot ID in both the dashboard export and `CLINICAFLOW_SNAPSHOT_ID` for the Query API. Optionally publish the corresponding shifted dataset and supply its snapshot ID to show verified before-and-after results.
-
-From the repository root, run the adversarial tests against a disposable local database, then generate the local aggregate report.
-
-```sh
-uv run --group ingestion --group api --env-file .env pytest -m adversarial --junitxml artifacts/adversarial.xml
-uv run --group postgres --env-file .env python -m clinicaflow.dashboard_report SNAPSHOT_ID --shifted-snapshot SHIFTED_SNAPSHOT_ID --junit artifacts/adversarial.xml
-```
-
-Start the existing Query API in a separate terminal. Use its documented read-only database role.
-
-```sh
-uv run --group api --env-file .env python -m clinicaflow.api
-```
-
-Start the Next.js workspace in another terminal, then open `http://127.0.0.1:3000`.
-
-```sh
-cd frontend
-npm ci
-npm run dev
-```
-
-The frontend reads `artifacts/dashboard.json` and proxies aggregate requests to `http://127.0.0.1:8000`. Set `CLINICAFLOW_REPORT_PATH` and `CLINICAFLOW_QUERY_ORIGIN` in `frontend/.env.local` to choose a different local report or loopback port. The report excludes patient records and test failure details. Pipeline progress reflects committed file reconciliation. Re-export and select **Refresh report** after a new run. The verification panels reflect the supplied test report and shifted snapshot comparison.
-
-Use `npm run build` from `frontend` to verify the production bundle. The dashboard is local by default.
-
-## Checks
-
-```sh
+```powershell
 uv run --group ingestion --group api pytest
 uv run ruff check .
 uv run ruff format --check .
 ```
 
-Set `CLINICAFLOW_TEST_DSN` to a disposable local PostgreSQL database to run the transaction test. It writes synthetic ingestion runs and a failure record. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for phase status.
+See [PROJECT_STATUS.md](PROJECT_STATUS.md), [decision-log.md](decision-log.md), and [AI_USAGE.md](AI_USAGE.md).
