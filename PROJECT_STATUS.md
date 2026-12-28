@@ -103,10 +103,18 @@ Phase 1 uses Python 3.13 and a uv-managed package. The ingestion dependency grou
 - Independent CSV and PostgreSQL cohort cross-checks corroborated the result. Polars 1.30.0 ran successfully, and the full suite passed all 70 tests with no skips. The two output-safety tests also passed after restricting shifted folder permissions.
 - Usage and the Gregorian-cycle rationale are in the root README.
 
+## Phase 9 frontend and demo
+
+- Added a responsive Next.js and TypeScript dashboard with Tailwind, shadcn-style controls, and an ECharts cohort chart. It shows committed pipeline progress, file reconciliation, audit-rule counts, protected cohort results, live aggregate queries, adversarial outcomes, and date-shift verification.
+- Added a local PostgreSQL report exporter that emits aggregate fields and allowlisted test statuses. The browser reads only the displayed aggregate data, and the Next.js query route forwards requests to the existing loopback FastAPI. Both servers are local by default.
+- Verified 73 Python tests and the Next.js production build. Headless Chrome verified the visualization, a released count, a suppressed query, sanitized validation errors, and desktop and mobile layout. The first mobile check caught overflow, which was corrected and retested.
+- Reprocessed both versions of the supplied fixture and exported the ignored local report at artifacts/dashboard.json. The production page rendered 66 qualifying patients, 1,891,032 input records, four passing adversarial outcomes, and 35 matched quality metrics.
+- Setup and demo instructions are in the root README.
+
 ## Pending work
 
 - Profile peak memory before changing batch defaults. Full-fixture ingestion and both replay pipelines were verified in Phase 8.
-- Phase 9 frontend and demo experience is pending Phase 8 review.
-- Frontend, containers, and deployment are scheduled for later phases.
+- Phase 10 final verification and submission is pending Phase 9 review.
+- Containerization and deployment preparation remain pending.
 
 The plan uses **ClinicaFlow**, the project name specified in the body of `PRD.md`. Its heading uses **ClinicalLens**.

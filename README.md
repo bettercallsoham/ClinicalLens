@@ -34,7 +34,7 @@ Use the run ID printed by the ingestion command.
 uv run --group ingestion --env-file .env clinicaflow --normalize RUN_ID
 ```
 
-The command prints per-file and per-rule counts. The `clinicaflow.normalization_files`, `clinicaflow.normalization_rule_counts`, and `clinicaflow.normalization_audit` tables provide reconciliation, aggregate impacts, and local row lineage. The same source run and rule version reuse the committed result. See [ADR 002](docs/adr/002-versioned-normalization.md) for the rules and their limits.
+The command prints per-file and per-rule counts. The `clinicaflow.normalization_files`, `clinicaflow.normalization_rule_counts`, and `clinicaflow.normalization_audit` tables provide reconciliation, aggregate impacts, and local row lineage. The same source run and rule version reuse the committed result. See [Phase 3 notes](PROJECT_STATUS.md#phase-3-normalization-and-quality) for the rules and their limits.
 
 ## Publish a protected snapshot
 
@@ -46,7 +46,7 @@ Run ingestion and normalization, then use the normalization run ID.
 uv run --group ingestion --env-file .env clinicaflow --anonymize NORMALIZATION_RUN_ID
 ```
 
-The command prints a snapshot ID and reuses the published snapshot when repeated. Runs ingested without an identity key and scope require re-ingestion before publication. Keep the database local and restrict snapshot access to authorized application operators. See [ADR 003](docs/adr/003-protected-clinical-snapshots.md).
+The command prints a snapshot ID and reuses the published snapshot when repeated. Runs ingested without an identity key and scope require re-ingestion before publication. Keep the database local and restrict snapshot access to authorized application operators. See [Phase 4 notes](PROJECT_STATUS.md#phase-4-privacy-and-protected-snapshots).
 
 ## Run the research cohort
 
@@ -56,7 +56,7 @@ Use the snapshot ID from `--anonymize`.
 uv run --group ingestion --env-file .env clinicaflow --cohort SNAPSHOT_ID
 ```
 
-The command prints distinct-patient counts for each cohort stage. Counts below 10 are suppressed. See [ADR 004](docs/adr/004-metformin-hba1c-cohort.md) for the exact rules and handling of leap-day birthdays.
+The command prints distinct-patient counts for each cohort stage. Counts below 10 are suppressed. See [Phase 5 notes](PROJECT_STATUS.md#phase-5-research-cohort) for the exact rules and handling of leap-day birthdays.
 
 ## Phase 6 aggregate Query API
 
@@ -132,6 +132,35 @@ uv run --group postgres --env-file .env python -m clinicaflow.quality_diff BASEL
 ```
 
 The local report includes both rule versions, counts and signed changes by stage, file, and rule. A rule absent from one run contributes zero affected rows for that run. Counts come from the existing audit records and the report contains aggregate metrics only.
+
+## Phase 9 research dashboard
+
+Publish a protected snapshot with `--anonymize`. Use that snapshot ID in both the dashboard export and `CLINICAFLOW_SNAPSHOT_ID` for the Query API. Optionally publish the corresponding shifted dataset and supply its snapshot ID to show verified before-and-after results.
+
+From the repository root, run the adversarial tests against a disposable local database, then generate the local aggregate report.
+
+```sh
+uv run --group ingestion --group api --env-file .env pytest -m adversarial --junitxml artifacts/adversarial.xml
+uv run --group postgres --env-file .env python -m clinicaflow.dashboard_report SNAPSHOT_ID --shifted-snapshot SHIFTED_SNAPSHOT_ID --junit artifacts/adversarial.xml
+```
+
+Start the existing Query API in a separate terminal. Use its documented read-only database role.
+
+```sh
+uv run --group api --env-file .env python -m clinicaflow.api
+```
+
+Start the Next.js workspace in another terminal, then open `http://127.0.0.1:3000`.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+The frontend reads `artifacts/dashboard.json` and proxies aggregate requests to `http://127.0.0.1:8000`. Set `CLINICAFLOW_REPORT_PATH` and `CLINICAFLOW_QUERY_ORIGIN` in `frontend/.env.local` to choose a different local report or loopback port. The report excludes patient records and test failure details. Pipeline progress reflects committed file reconciliation. Re-export and select **Refresh report** after a new run. The verification panels reflect the supplied test report and shifted snapshot comparison.
+
+Use `npm run build` from `frontend` to verify the production bundle. The dashboard is local by default.
 
 ## Checks
 

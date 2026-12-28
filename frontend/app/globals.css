@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+:root {
+  color: #10223d;
+  background: #f3f6fb;
+  color-scheme: light;
+  font-family: "Geist", "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; }
+a { text-decoration: none; }
+button, a, input, select { -webkit-tap-highlight-color: transparent; }
+a:focus-visible, button:focus-visible { outline: 2px solid #0f766e; outline-offset: 3px; }
+::selection { background: #b8f2e6; color: #103634; }
+
+.workspace {
+  display: grid;
+  grid-template-columns: 222px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.workspace-rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: #102039;
+  color: white;
+}
+
+.content-shell {
+  width: min(100%, 1430px);
+  min-width: 0;
+  margin-inline: auto;
+  padding: 30px 36px 48px;
+}
+
+.cohort-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(115deg, #132943, #132943 56%, #164051);
+}
+
+.cohort-hero::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 48%;
+  pointer-events: none;
+  z-index: -1;
+  background-image:
+    linear-gradient(#b8f2e61b 1px, transparent 1px),
+    linear-gradient(90deg, #b8f2e61b 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(90deg, transparent, black);
+}
+
+.cohort-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse at 91% 30%, #25a3a737, transparent 45%);
+}
+
+@media (max-width: 1070px) {
+  .workspace { grid-template-columns: 185px minmax(0, 1fr); }
+  .content-shell { padding-inline: 24px; }
+}
+
+@media (max-width: 767px) {
+  .workspace { display: block; }
+  .workspace-rail { position: static; height: auto; }
+  .content-shell { padding: 20px 16px 36px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+.pipeline-progress { background: #edf2f7; }
+.pipeline-progress::-webkit-progress-bar { background: #edf2f7; }
+.pipeline-progress::-webkit-progress-value { background: #0f766e; border-radius: 999px; }
+.pipeline-progress::-moz-progress-bar { background: #0f766e; border-radius: 999px; }
